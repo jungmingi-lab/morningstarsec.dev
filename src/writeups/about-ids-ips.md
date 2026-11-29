@@ -4,11 +4,11 @@ date: "2026-11-29"
 category: "블로그/기술문서"
 tags: [IDS, IPS, Suricata, Snort, 네트워크보안]
 difficulty: "Beginner"
-readTime: "10 min read"
-summary: "IDS와 IPS의 동작 원리와 유형, 탐지와 차단의 차이, 장단점과 실무 활용을 정리하고, Suricata로 탐지 룰을 작성해 스캔을 잡아 보는 실습 과정을 기록했다."
+readTime: "11 min read"
+summary: "IDS와 IPS의 동작 원리와 유형, 탐지와 차단의 차이, 장단점과 실무 활용을 정리하고, Suricata로 탐지 룰을 작성해 ping을 탐지·차단해 본 실습 과정을 기록했다."
 ---
 
-네트워크 보안을 공부하면서 방화벽 다음으로 자주 마주친 개념이 IDS와 IPS였다. 이름이 비슷하고 하는 일도 겹쳐 보여서 처음에는 둘을 자주 헷갈렸다. 이번 글에서는 IDS와 IPS가 무엇인지, 어떻게 동작하고 어떤 유형이 있으며, 둘이 정확히 무엇이 다른지, 그리고 장단점과 실무 활용까지 정리했다. 마지막에는 오픈소스 IDS/IPS인 Suricata로 간단한 탐지 룰을 직접 돌려 봤다.
+네트워크 보안을 공부하면서 방화벽 다음으로 자주 마주친 개념이 IDS와 IPS였다. 이름이 비슷하고 하는 일도 겹쳐 보여서 처음에는 둘을 자주 헷갈렸다. 이번 글에서는 IDS와 IPS가 무엇인지, 어떻게 동작하고 어떤 유형이 있으며, 둘이 정확히 무엇이 다른지, 그리고 장단점과 실무 활용까지 정리했다. 마지막에는 오픈소스 IDS/IPS인 Suricata로 간단한 룰을 작성해 ping을 직접 탐지하고 차단해 봤다.
 
 ## IDS란 무엇인가?
 
@@ -104,41 +104,73 @@ IDS/IPS는 '어디에 두느냐'와 '무엇을 감시하느냐'에 따라 나눈
 
 ## Suricata로 직접 실습해 보기
 
-오픈소스 IDS/IPS인 Suricata로 'ICMP ping을 탐지하는' 가장 단순한 룰을 돌려 봤다. 실습은 반드시 **본인이 소유한 가상머신(VM)이나 로컬 환경**에서만 해야 한다.
+오픈소스 IDS/IPS인 Suricata로 'ping(ICMP) 요청을 탐지하고 차단하는' 가장 단순한 룰을 직접 돌려 봤다. 실습은 반드시 **본인이 소유한 가상머신(VM)이나 로컬 환경**에서만 해야 한다. 이번에는 WSL 위 Ubuntu(Suricata 7.0.3)에서 진행했고, 대상은 외부에 영향이 없는 루프백(`127.0.0.1`)으로 잡았다.
 
-설치(Ubuntu 기준):
+설치:
 
 ```bash
-sudo apt update
 sudo apt install suricata -y
-suricata --build-info | head
+suricata --build-info | head   # NFQ, AF_PACKET 등 지원 기능 확인
 ```
 
-사용자 룰 파일(`/etc/suricata/rules/local.rules`)에 ICMP 탐지 룰을 추가한다.
+### 1. IDS(alert) 모드 — 탐지만
 
-```
-alert icmp any any -> $HOME_NET any (msg:"ICMP Ping Detected"; itype:8; sid:1000001; rev:1;)
-```
-
-룰 구조를 뜯어보면 이렇다. `alert`(동작) `icmp`(프로토콜) `any any -> $HOME_NET any`(출발지 → 목적지) 뒤에, `msg`(경보 메시지), `itype:8`(ICMP Echo Request, 즉 ping 요청), `sid`(룰 고유 번호)가 온다.
-
-`suricata.yaml`의 `rule-files`에 `local.rules`가 포함돼 있는지 확인한 뒤, 감시할 인터페이스를 지정해 실행한다.
+작업 폴더를 만들고, ping 요청(ICMP type 8)을 탐지하는 룰 한 줄을 작성했다. 실습용이라 방향 제약 없이 `any -> any`로 두었다.
 
 ```bash
-sudo suricata -c /etc/suricata/suricata.yaml -i eth0
+mkdir -p ~/suricata-lab && cd ~/suricata-lab
+echo 'alert icmp any any -> any any (msg:"ICMP Ping Detected"; itype:8; sid:1000001; rev:1;)' > local.rules
 ```
 
-다른 터미널에서 해당 호스트로 ping을 보내면, Suricata가 이를 탐지해 `/var/log/suricata/fast.log`에 경보를 남긴다. 아래는 `fast.log`에 찍히는 경보의 **형식 예시**다.
+룰 구조는 이렇다. `alert`(동작) `icmp`(프로토콜) `any any -> any any`(출발지 → 목적지) 뒤에 `msg`(경보 메시지), `itype:8`(ICMP Echo Request, 즉 ping 요청), `sid`(룰 고유 번호)가 온다.
+
+이 룰만 로드해(`-S`) 루프백을 감시하도록 실행했다. 처음에는 기본 캡처 방식(af-packet)이 `Frame size bigger than block size` 오류로 실패했는데, 루프백은 MTU가 65536으로 매우 커서 생기는 문제였다. 캡처 방식을 libpcap(`--pcap`)으로 바꾸니 해결됐다.
+
+```bash
+sudo suricata -S local.rules --pcap=lo -l . &
+sleep 8
+ping -c 4 127.0.0.1
+sudo pkill suricata
+cat fast.log
+```
+
+결과, ping은 **4번 모두 정상 응답**했고(0% 패킷 손실), `fast.log`에는 요청 4번에 대응하는 `ICMP Ping Detected` 경보 4줄이 남았다. 끝의 `127.0.0.1:8 -> 127.0.0.1:0`에서 `:8`은 포트가 아니라 ICMP 타입 8(Echo Request)을 뜻한다.
 
 ```text
-[**] [1:1000001:1] ICMP Ping Detected [**] [Classification: ...] [Priority: 3] {ICMP} 10.0.0.5 -> 10.0.0.10
+11/29/2026-16:44:51.332517  [**] [1:1000001:1] ICMP Ping Detected [**] [Classification: (null)] [Priority: 3] {ICMP} 127.0.0.1:8 -> 127.0.0.1:0
 ```
 
-> **(실습 후 작성)** 위 과정을 직접 실행한 뒤, 내 환경의 `fast.log` 경보와 터미널 스크린샷을 여기에 넣는다. 스크린샷은 `public/writeups/`에 저장하고 `![설명](/writeups/파일명.png)` 형식으로 본문에서 참조하면 된다.
+![Suricata IDS 모드: ping은 정상 응답(0% 손실)하고 fast.log에는 경보만 남는다](/writeups/ids-ips-alert.png)
 
-IDS에서 IPS로 바꾸려면, 위 룰의 `alert`를 `drop`으로 바꾸고 Suricata를 트래픽 경로에 끼우는 **인라인(IPS) 모드**로 실행해야 한다. 리눅스에서는 보통 NFQUEUE나 af-packet IPS 모드를 사용한다. 같은 ping을 보냈을 때 IDS 모드에서는 경보만 남지만, IPS 모드(drop)에서는 패킷이 실제로 차단돼 ping 응답이 오지 않는다. 자세한 설정은 Suricata 공식 문서의 IPS 모드 항목을 참고하면 된다.
+즉 **IDS는 트래픽을 그대로 통과시키면서 "수상하다"고 경보만 남긴다.**
 
-> **(실습 후 작성)** IDS(alert) 모드와 IPS(drop) 모드의 결과 차이(경보만 남는 것 vs 실제 차단되는 것)를 직접 비교한 내용을 여기에 정리한다.
+### 2. IPS(drop) 모드 — 탐지 + 차단
+
+같은 룰의 `alert`를 `drop`으로 바꾸고, 트래픽이 Suricata를 통과하는 인라인 구조로 만들었다. 리눅스에서는 iptables로 패킷을 NFQUEUE에 넘기고 Suricata를 `-q` 모드로 띄운다. (WSL에는 iptables가 기본 설치돼 있지 않아 `sudo apt install iptables`로 먼저 설치했다.)
+
+```bash
+echo 'drop icmp any any -> any any (msg:"ICMP Blocked"; itype:8; sid:1000002; rev:1;)' > drop.rules
+sudo suricata -c /etc/suricata/suricata.yaml -q 0 -S drop.rules -l . &
+sleep 8
+sudo iptables -I OUTPUT -p icmp -j NFQUEUE --queue-num 0
+sudo iptables -I INPUT  -p icmp -j NFQUEUE --queue-num 0
+ping -c 4 127.0.0.1
+# 실습이 끝나면 iptables 규칙을 원복한다
+sudo iptables -D OUTPUT -p icmp -j NFQUEUE --queue-num 0
+sudo iptables -D INPUT  -p icmp -j NFQUEUE --queue-num 0
+sudo pkill suricata
+cat fast.log
+```
+
+이번에는 **4개 패킷이 모두 차단돼 응답이 하나도 오지 않았고(100% 패킷 손실)**, `fast.log`에는 경보가 아니라 `[Drop]`이 붙은 `ICMP Blocked` 기록이 남았다.
+
+```text
+11/29/2026-18:55:52.286612  [Drop] [**] [1:1000002:1] ICMP Blocked [**] [Classification: (null)] [Priority: 3] {ICMP} 127.0.0.1:8 -> 127.0.0.1:0
+```
+
+![Suricata IPS 모드: ping이 100% 차단되고 fast.log에 Drop 기록이 남는다](/writeups/ids-ips-drop.png)
+
+표로만 봤던 'IDS는 탐지·경보, IPS는 탐지·경보 + 차단'의 차이가, 같은 ping·같은 룰에서 `alert` ↔ `drop` 한 단어와 인라인 배치만 바꿨을 때 **응답 정상(0% 손실) ↔ 완전 차단(100% 손실)**으로 갈리는 것으로 또렷하게 확인됐다.
 
 ## 정리
 
