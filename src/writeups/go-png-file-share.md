@@ -4,8 +4,8 @@ date: "2026-11-24"
 category: "개발"
 tags: [Go, Web Backend, File Upload, Security]
 difficulty: "Project"
-readTime: "5 min read"
-summary: "Go로 PNG 업로드·다운로드 서버를 만들고, 파일 검증과 공유 링크를 붙여 외부 접속까지 확인한 과정"
+readTime: "6 min read"
+summary: "Go로 PNG 업로드·다운로드 서버를 만들고, 파일 검증과 공유 링크를 구현해 로컬 환경에서 다시 검증한 과정"
 ---
 
 Go를 공부하면서 파일 하나가 서버에 올라가고, 다시 공유 링크로 내려받아지는 과정을 직접 만들어 보고 싶었다. 브라우저에서만 되는 화면이 아니라 터미널의 `curl`로도 같은 기능을 사용할 수 있게 하는 것이 목표였다. 파일 업로드는 아무 내용이나 받아 저장하면 위험할 수 있어서, 이번에는 PNG만 허용하는 작은 서버로 범위를 정했다.
@@ -18,10 +18,11 @@ Go를 공부하면서 파일 하나가 서버에 올라가고, 다시 공유 링
 
 이때 업로드와 다운로드를 별개로 확인해야 한다는 걸 알았다. 첫 버전은 저장된 파일명만 응답했기 때문에, 업로드가 성공해도 다른 사람이 사용할 공유 주소는 없었다. 그래서 공유 링크를 만들고 해당 링크로 파일을 내려받는 경로를 추가했다. 마지막으로 브라우저에서 파일을 고르는 화면을 붙였다.
 
-- [파일 공유 웹 화면](https://syracuse-diameter-len-salary.trycloudflare.com/)
-- [테스트용 PNG 다운로드](https://syracuse-diameter-len-salary.trycloudflare.com/s/603f61505c3166fe92ca58338f68278ffe9bebc7a084022f2b7c858fac5ba4c5)
+2026년 11월 29일에는 로컬 Docker 컨테이너에서 같은 서버를 다시 실행해 PNG 업로드를 확인했다. 아래는 브라우저에 `업로드 완료`와 공유 링크가 표시된 실제 화면이다. 주소가 `localhost`인 만큼 이 화면은 로컬 동작의 기록이다.
 
-Cloudflare Quick Tunnel로 로컬 Go 서버를 외부에 연결해 접속을 확인했다. 위 주소는 서버와 터널이 켜져 있을 때만 유효하고, 터널을 다시 시작하면 바뀔 수 있다. 따라서 상시 운영 서비스 주소라기보다 실습 당시의 확인용 주소다. [Cloudflare Quick Tunnel 안내](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+![로컬 환경에서 PNG 업로드를 완료한 화면](/writeups/go-png-file-share-local-demo.png)
+
+처음 실습할 때는 Cloudflare Quick Tunnel로 외부 접속도 확인했다. 하지만 이 방식의 주소는 터널을 종료하면 작동하지 않고, 다시 켜도 새 주소가 발급된다. 당시 글에 넣었던 주소 역시 지금은 접속되지 않아 삭제했다. **현재 외부에서 접속할 수 있는 업로드 서비스는 운영하지 않는다.** [Cloudflare Quick Tunnel 안내](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
 
 ## 파일을 보내는 방법은 두 가지
 
@@ -33,13 +34,14 @@ Cloudflare Quick Tunnel로 로컬 Go 서버를 외부에 연결해 접속을 확
 | `POST /api/files` | PNG 저장 후 `201 Created`와 공유 링크 반환 |
 | `GET /s/{token}` | 링크에 연결된 PNG를 첨부 파일로 다운로드 |
 
-업로드 키를 받은 사람은 Ubuntu 터미널에서도 아래처럼 쓸 수 있다. `sample.png`는 현재 폴더에 둔 PNG 파일이다.
+서버를 로컬에서 실행한 뒤에는 터미널에서도 아래처럼 쓸 수 있다. `sample.png`는 현재 폴더에 둔 PNG 파일이다. `LOCAL_BASE_URL`은 이 로컬 검증에서 사용한 포트다.
 
 ```bash
+LOCAL_BASE_URL=http://127.0.0.1:18091
 read -rs -p '업로드 키: ' UPLOAD_KEY
 echo
 SHARE_URL=$(printf 'Authorization: Bearer %s\n' "$UPLOAD_KEY" | curl -fsS -H @- \
-  -F 'file=@sample.png' https://syracuse-diameter-len-salary.trycloudflare.com/api/files)
+  -F 'file=@sample.png' "$LOCAL_BASE_URL/api/files")
 unset UPLOAD_KEY
 curl -fsS "$SHARE_URL" -o downloaded.png
 cmp sample.png downloaded.png
@@ -78,8 +80,9 @@ func storageName(token string) string {
 
 | 확인한 동작 | 결과 |
 | --- | --- |
-| 공개 주소에서 브라우저로 PNG 업로드·다운로드 | 성공, 원본과 다운로드 파일 일치 |
-| 공개 주소에서 curl로 PNG 업로드·다운로드 | 성공, 원본과 다운로드 파일 일치 |
+| 실습 당시 임시 공개 주소에서 브라우저와 curl로 업로드·다운로드 | 당시 성공. 임시 주소는 현재 만료됨 |
+| 2026년 11월 29일 로컬 Docker에서 PNG 업로드·다운로드 | `201 Created`·`200 OK`, 원본과 다운로드 파일의 SHA-256 일치 |
+| 로컬 컨테이너 재시작 후 기존 링크로 다운로드 | `200 OK`, 원본과 다운로드 파일의 SHA-256 일치 |
 | 업로드 키 없이 전송 | `401 Unauthorized` |
 | `.txt` 확장자 또는 PNG가 아닌 내용 | `415 Unsupported Media Type` |
 | 5 MiB 초과 | `413 Request Entity Too Large` |
@@ -90,4 +93,4 @@ func storageName(token string) string {
 
 이번 실습에서는 요청이 어느 단계에서 실패했는지 나눠 보는 것이 가장 도움이 됐다. `/health`의 `ok`는 서버 연결만 확인해 주고, `curl`의 파일 경로 오류는 서버에 도착하기 전 문제였다. `201 Created`가 나온 뒤에도 공유 링크로 다운로드하고 원본과 같은지 확인해야 전체 흐름을 검증할 수 있었다.
 
-현재 공유 링크는 토큰을 아는 사람이면 내려받을 수 있고, 한 번 만든 링크를 취소하는 기능은 없다. 다음에는 잘못 공유한 링크를 폐기하는 기능을 추가하고, 고정 주소와 운영 환경을 마련해 임시 터널 없이도 사용할 수 있게 만들고 싶다.
+서버가 실행 중일 때 공유 링크는 토큰을 아는 사람이면 내려받을 수 있고, 한 번 만든 링크를 취소하는 기능은 없다. 다음에는 잘못 공유한 링크를 폐기하는 기능을 추가하고, 고정 주소와 운영 환경을 마련해 외부에서도 계속 사용할 수 있게 만들고 싶다. 현재 기록과 화면 캡처는 로컬 기능 검증을 보여주지만, 외부에서 접속 가능한 서비스 링크를 대신하지는 못한다.
