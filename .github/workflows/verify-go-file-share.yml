@@ -1,0 +1,35 @@
+name: Verify Go file share download
+
+on:
+  workflow_dispatch:
+    inputs:
+      share_url:
+        description: Public share URL for a disposable test PNG
+        required: true
+        type: string
+      expected_sha256:
+        description: SHA-256 of the uploaded test PNG
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  remote-download:
+    name: Download on Ubuntu runner
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and compare SHA-256
+        env:
+          SHARE_URL: ${{ inputs.share_url }}
+          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$SHARE_URL" =~ ^https://luxferre-go-file-share\.vercel\.app/s/[0-9a-f]{64}$ ]]
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          echo "Environment: $(uname -s) on a GitHub-hosted Ubuntu runner"
+          curl --fail --location --silent --show-error --max-time 30 "$SHARE_URL" -o downloaded.png
+          file downloaded.png
+          printf '%s  %s\n' "$EXPECTED_SHA256" downloaded.png | sha256sum --check
+          echo 'Remote download matches the uploaded PNG.'
