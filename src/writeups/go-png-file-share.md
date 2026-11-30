@@ -80,6 +80,14 @@ func storageName(token string) string {
 
 외부 배포에서는 저장 위치를 바꿨다. Vercel 함수의 로컬 파일은 다음 실행까지 남는다고 보장할 수 없어, 서버가 검증한 PNG를 Cloudinary에 저장한다. Cloudinary API 키와 업로드 키는 Vercel의 Production 환경 변수에만 넣었다. 공유 링크는 내 서버 주소를 가리키고, 다운로드 요청이 오면 서버가 Cloudinary에서 파일을 읽어 전달한다. 로컬 디스크와 외부 저장소가 같은 `Put`·`Get` 인터페이스를 쓰게 해 업로드 처리 코드는 그대로 두었다. [Vercel 함수 파일 시스템 안내](https://vercel.com/docs/functions/limitations), [Cloudinary 이미지 업로드 API](https://cloudinary.com/documentation/image_upload_api_reference)
 
+## 공개 서버에서 업로드와 원격 다운로드 확인
+
+2026년 11월 30일, [실제 서비스](https://luxferre-go-file-share.vercel.app/)의 웹 화면에서 검증용 PNG를 올리고 새 공유 링크가 만들어지는 과정을 녹화했다. 이어서 GitHub Actions의 별도 Ubuntu 실행기에서 그 링크를 `curl`로 내려받아 원본 파일과 SHA-256을 비교했다. [검증 영상 보기](/writeups/go-png-file-share-production-proof.mp4)에는 웹 업로드와 원격 검증 작업의 성공 화면을 담았다. 업로드 키는 비밀번호 입력란에 가려져 있고 영상이나 글에 공개하지 않았다.
+
+![공개 서버에서 PNG 업로드를 완료하고 공유 링크를 받은 화면](/writeups/go-png-file-share-production-proof.png)
+
+원격 실행 로그에는 `downloaded.png: PNG image data, 64 x 64`와 `downloaded.png: OK`가 출력됐다. 여기서 `OK`는 다운로드한 파일의 SHA-256이 업로드한 파일의 값 `c2b31b62ee73f027c566d65ae60167bc937aedf07e47ddbc7d4093ecbc27117a`와 같다는 뜻이다. [원격 검증 실행 기록](https://github.com/jungmingi-lab/morningstarsec.dev/actions/runs/46351525254)과 [검증에 사용한 명령](https://github.com/jungmingi-lab/morningstarsec.dev/blob/main/.github/workflows/verify-go-file-share.yml)을 공개해 두었다. [이때 만든 공유 링크](https://luxferre-go-file-share.vercel.app/s/1d05f84c373140d41ac37102e6baafed704e77a15085a992007d0e00c02f1cf4)에서도 같은 PNG를 내려받을 수 있다.
+
 ## 직접 확인한 결과
 
 | 확인한 동작 | 결과 |
@@ -89,6 +97,7 @@ func storageName(token string) string {
 | 로컬 컨테이너 재시작 후 기존 링크로 다운로드 | `200 OK`, 원본과 다운로드 파일의 SHA-256 일치 |
 | Vercel 공개 주소에서 `/health`와 웹 화면 열기 | 둘 다 `200 OK`; `/health`는 `ok` 반환 |
 | Vercel 공개 주소에서 PNG 업로드·다운로드 | `201 Created`·`200 OK`, 원본과 다운로드 파일의 SHA-256 일치 |
+| 2026년 11월 30일 웹 업로드 후 별도 Ubuntu 실행기에서 다운로드 | 원격 실행 성공, `downloaded.png: OK` |
 | 업로드 키 없이 전송 | `401 Unauthorized` |
 | `.txt` 확장자 또는 PNG가 아닌 내용 | `415 Unsupported Media Type` |
 | 로컬에서 5 MiB 초과 | `413 Request Entity Too Large` |
