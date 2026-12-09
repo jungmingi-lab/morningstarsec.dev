@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 580" width="1200" height="580" font-family="'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  <rect x="0.5" y="0.5" width="1199" height="579" rx="18" fill="#0d151b" stroke="#22303a"/>
+  <text x="58" y="66" fill="#5eead4" font-size="15" font-weight="700" letter-spacing="2" font-family="'JetBrains Mono','Consolas',monospace">DEF CON 23 · VIDEO MAP (46:19)</text>
+  <text x="58" y="110" fill="#f1f5f9" font-size="32" font-weight="800">46분 발표를 구간별로 나눠 보기</text>
+  <text x="58" y="144" fill="#94a3b8" font-size="17">막대 길이는 구간 길이에 비례한다. 주황색은 실제 차량 시연 영상이 나오는 구간이다.</text>
+
+  <!-- scale: 0..2779s -> x 58..1142 (1084px), 0.39 px/s -->
+  <g font-family="'JetBrains Mono','Consolas',monospace" font-size="13" fill="#64748b">
+    <text x="58" y="186">0:00</text>
+    <text x="1142" y="186" text-anchor="end">46:19</text>
+  </g>
+
+  <g>
+    <rect x="58" y="196" width="185" height="44" rx="6" fill="#1e3a3a"/>
+    <rect x="245" y="196" width="118" height="44" rx="6" fill="#1e3a3a"/>
+    <rect x="365" y="196" width="116" height="44" rx="6" fill="#1e3a3a"/>
+    <rect x="483" y="196" width="66" height="44" rx="6" fill="#7c3a14"/>
+    <rect x="551" y="196" width="188" height="44" rx="6" fill="#1e3a3a"/>
+    <rect x="741" y="196" width="113" height="44" rx="6" fill="#1e3a3a"/>
+    <rect x="856" y="196" width="67" height="44" rx="6" fill="#7c3a14"/>
+    <rect x="925" y="196" width="144" height="44" rx="6" fill="#7c3a14"/>
+    <rect x="1071" y="196" width="71" height="44" rx="6" fill="#1e3a3a"/>
+  </g>
+
+  <g font-size="15" fill="#f1f5f9" font-weight="700">
+    <text x="68" y="224">도입·공격 개요</text>
+    <text x="255" y="224">Wi-Fi</text>
+    <text x="375" y="224">D-Bus</text>
+    <text x="493" y="224">데모</text>
+    <text x="561" y="224">셀룰러·스캔</text>
+    <text x="751" y="224">V850</text>
+    <text x="866" y="224">체인</text>
+    <text x="935" y="224">CAN 데모</text>
+    <text x="1081" y="224">공개</text>
+  </g>
+
+  <g font-size="14" fill="#cbd5e1">
+    <line x1="84" y1="252" x2="84" y2="282" stroke="#2b3b47"/>
+    <text x="92" y="278" font-family="'JetBrains Mono','Consolas',monospace" fill="#5eead4">01:07</text>
+    <text x="92" y="300">"unhackable"이라고</text>
+    <text x="92" y="320">말하지 말라는 PSA</text>
+
+    <line x1="370" y1="252" x2="370" y2="282" stroke="#2b3b47"/>
+    <text x="378" y="278" font-family="'JetBrains Mono','Consolas',monospace" fill="#5eead4">13:20</text>
+    <text x="378" y="300">IRC 서버처럼 보이던</text>
+    <text x="378" y="320">포트가 D-Bus</text>
+
+    <line x1="612" y1="252" x2="612" y2="342" stroke="#2b3b47"/>
+    <text x="620" y="338" font-family="'JetBrains Mono','Consolas',monospace" fill="#5eead4">23:41</text>
+    <text x="620" y="360">같은 기지국 → 피츠버그</text>
+    <text x="620" y="380">→ 결국 전국</text>
+
+    <line x1="740" y1="252" x2="740" y2="282" stroke="#2b3b47"/>
+    <text x="748" y="278" font-family="'JetBrains Mono','Consolas',monospace" fill="#5eead4">29:08</text>
+    <text x="748" y="300">"내가 그린 도식인데</text>
+    <text x="748" y="320">이제 거짓말이 됐다"</text>
+
+    <line x1="1042" y1="252" x2="1042" y2="342" stroke="#2b3b47"/>
+    <text x="1034" y="338" font-family="'JetBrains Mono','Consolas',monospace" fill="#5eead4" text-anchor="end">42:03</text>
+    <text x="1034" y="360" text-anchor="end">Jeep은 메시지가</text>
+    <text x="1034" y="380" text-anchor="end">충돌하면 거부</text>
+  </g>
+
+  <rect x="58" y="416" width="1084" height="104" rx="14" fill="#111c24" stroke="#2b3b47"/>
+  <text x="78" y="450" fill="#f1f5f9" font-size="17" font-weight="700">눈에 띈 비율</text>
+  <text x="78" y="480" fill="#cbd5e1" font-size="16">발표자 스스로 "가장 지루하지만 3개월 반이 걸렸다"고 한 V850 구간은 약 5분이다.</text>
+  <text x="78" y="504" fill="#cbd5e1" font-size="16">대신 라디오·와이퍼·주차 같은 시연 영상에 시간을 쓰고, 나머지는 보고서로 넘긴다.</text>
+
+  <text x="58" y="554" fill="#64748b" font-size="13" font-family="'JetBrains Mono','Consolas',monospace">drawn by luxferre · timestamps from youtube.com/watch?v=OobLb1McxnI</text>
+</svg>
