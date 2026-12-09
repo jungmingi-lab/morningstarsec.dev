@@ -1,5 +1,5 @@
 ---
-title: "MASTG Hacking Playground: 안드로이드 취약점 24종 직접 익스플로잇"
+title: "MASTG Hacking Playground: 안드로이드 취약점 직접 익스플로잇"
 date: "2026-12-08"
 category: "블로그/기술문서"
 tags: [Android, MASTG, OWASP, 모바일보안, Frida, 리버싱]
@@ -11,6 +11,8 @@ summary: "OWASP MASTG Hacking Playground의 의도적으로 취약하게 만든 
 [OWASP MASTG Hacking Playground](https://github.com/OWASP/MASTG-Hacking-Playground)는 모바일 앱 보안 테스트 가이드(MASTG)의 취약 패턴을 "일부러" 심어둔 교육용 앱 모음이다. 이번 글에서는 그중 안드로이드 Java 앱(`MSTG-Android-Java-App`)을 에뮬레이터에 올려 메뉴의 테스트 케이스를 하나씩 발화하고 직접 익스플로잇했다.
 
 단순히 "이런 취약점이 있다"를 나열하는 대신, **배포된 APK를 디컴파일해 공개 소스와 다른 지점을 찾고**, 각 취약점을 실제로 터뜨려 **실측 증거(명령 출력·logcat·힙덤프·MITM 캡처)와 실제 캡처 스크린샷**으로 남기는 데 집중했다. 글 안에서 "직접 확인한 것"과 "플랫폼이 막아서 이론으로만 성립하는 것"을 구분해 적었다.
+
+> **범위와 증거에 관하여.** 배포 APK 매니페스트에는 실제 테스트 케이스 액티비티가 **21개**(+보조 2개: SQL 인젝션 프로바이더 구현, Best Practice)다. 처음에 목표로 잡았던 "24개"는 MASTG 위키 문서 기준이고, 이 배포 빌드에 구현된 건 21개였다. 아래 코드블록의 명령 출력은 전부 **에뮬레이터에서 실제로 실행한 adb 출력**이며, 그중 자격증명 추출과 임의코드 실행(RCE)은 **실제 콘솔 캡처 스크린샷**으로도 보강했다. 앱 화면 스크린샷은 `adb exec-out screencap`으로 찍은 실제 디바이스 캡처다.
 
 ## 실험 환경
 
@@ -85,6 +87,10 @@ $ adb shell run-as sg.vp.owasp_mobile.omtg_android \
 admin|AdminPass
 ```
 
+위 세 건을 실제 콘솔에서 연속 실행한 캡처다. 신용카드 번호, `admin|AdminPass`, `L33tS3cr3t`가 그대로 추출된다(SQLite 행이 여러 개 찍힌 건 액티비티를 여러 번 발화해 레코드가 누적된 것).
+
+![저장소 평문 자격증명을 adb로 추출한 실제 터미널 캡처](/writeups/mastg-term-extraction.jpg)
+
 **SharedPreferences — API 26 vs API 23.** 여기서 앞의 "배포 APK는 mode 1" 발견이 직접 드러난다.
 
 - **API 26**: 발화하자마자 앱이 죽는다. logcat에 정확히 찍혔다.
@@ -149,7 +155,7 @@ call *ecx                  ; (*env)->NewStringUTF(env, esi)
 SQLCipher key = "S3cr3tString!!!"
 ```
 
-흥미롭게도 **배포 APK에는 SQLCipher 네이티브 라이브러리(`libsqlcipher`, `libstlport_shared.so`)가 빠져 있어서**, 실제로 암호화 DB를 만들려고 하면 `UnsatisfiedLinkError`로 크래시한다(두 x86 APK 변종 모두 `libnative.so`만 번들). 즉 이 케이스는 런타임으로는 DB를 못 만들지만, **키 자체는 정적 리버싱으로 확정적으로 추출**했다. 하드코딩 키는 어차피 보호 수단이 아니라는 교훈은 그대로 성립한다.
+흥미롭게도 **배포 APK에는 SQLCipher 네이티브 라이브러리(`libsqlcipher`, `libstlport_shared.so`)가 빠져 있어서**, 실제로 암호화 DB를 만들려고 하면 `UnsatisfiedLinkError`로 크래시한다(두 x86 APK 변종 모두 `libnative.so`만 번들). 즉 이 케이스는 **런타임으로 암호화 DB를 열어 복호화하는 것까지는 재현하지 못했고, 키 자체를 정적 리버싱으로 확정적으로 추출**한 데까지다. 그래도 하드코딩 키는 어차피 보호 수단이 아니라는 결론은 그대로 성립한다.
 
 **메모리 상의 평문(Memory).** 이 케이스는 `AesCbcWithIntegrity` 라이브러리와 하드코딩 키로 문자열을 복호화한다. 키와 암호문이 소스에 다 있으므로 오프라인에서 AES-128-CBC로 복호화했다.
 
@@ -212,7 +218,7 @@ username에 `'OR'1'='1'--`(공백 없이, SQLite `--` 주석)를 넣으면 조�
 
 ![SQL 인젝션으로 인증 우회에 성공한 화면](/writeups/mastg-sqli-bypass.png)
 
-**ContentProvider 인젝션 — 코드는 취약하지만 플랫폼이 막는다.** 프로바이더 구현의 `query()`는 경로 세그먼트를 그대로 `appendWhere("_id=" + seg)`로 붙여 인젝션이 가능하다. 그런데 매니페스트에 `android:exported`가 없고 **targetSdk가 26이라 프로바이더는 기본 non-exported**다. 외부에서 adb로 질의를 시도하면 막힌다 — 직접 확인했다.
+**ContentProvider 인젝션 — 코드는 취약하지만 플랫폼이 막는다.** 프로바이더 구현의 `query()`는 경로 세그먼트를 그대로 `appendWhere("_id=" + seg)`로 붙여 인젝션이 가능하다. 그런데 매니페스트에 `android:exported`가 없고 **targetSdk가 26이라 프로바이더는 기본 non-exported**다. 외부(비루트 uid 2000) 셸에서 adb로 질의를 시도하면 막힌다 — 직접 확인했다.
 
 ```text
 $ adb shell content query --uri content://sg.vp.owasp_mobile.provider.College/students
@@ -221,7 +227,7 @@ java.lang.SecurityException: Permission Denial: opening provider ... not exporte
 
 즉 취약한 코드 패턴(문자열 연결 `appendWhere`)은 분명히 존재하지만, **현재 설정(targetSdk 26)에서는 다른 앱이 이 프로바이더에 닿을 수 없다.** 이 역시 "코드 취약 ≠ 현재 익스플로잇 가능"의 또 다른 사례다.
 
-**DexClassLoader 임의코드 실행(RCE) — 가장 강력했다.** 코드 인젝션 케이스는 `/sdcard/libcodeinjection.jar`를 `DexClassLoader`로 로드해 `com.example.CodeInjection.returnString()`을 호출한다. `/sdcard`는 월드 라이터블이므로, 그 자리에 **악성 DEX를 심으면 앱 UID로 임의 코드가 실행**된다.
+**DexClassLoader 임의코드 실행(RCE) — 가장 강력했다.** 코드 인젝션 케이스는 `/sdcard/libcodeinjection.jar`를 `DexClassLoader`로 로드해 `com.example.CodeInjection.returnString()`을 호출한다(`Log.e("Test", result)`). `/sdcard`는 월드 라이터블이므로, 그 자리에 **악성 DEX를 심으면 앱 UID로 임의 코드가 실행**된다.
 
 `returnString()`이 `id`를 실행해 돌려주도록 만든 jar를 d8로 빌드해 심고 발화했더니, logcat에 앱의 UID로 코드가 실행된 증거가 찍혔다.
 
@@ -232,7 +238,9 @@ E Test: [PWNED] arbitrary DEX loaded via /sdcard -> runs in app UID. \
         uid=10077(u0_a77) gid=10077(u0_a77) groups=10077(u0_a77),3003(inet),...
 ```
 
-앱이 자신의 권한으로 외부 저장소의 코드를 그대로 실행한 것이다.
+앱이 자신의 권한으로 외부 저장소의 코드를 그대로 실행한 것이다. 아래가 실제 콘솔 캡처다 — `[PWNED]` 뒤에 앱 프로세스의 `uid=10077(u0_a77)`과 SELinux 컨텍스트 `u:r:untrusted_app`이 그대로 찍혔다.
+
+![DexClassLoader로 앱 UID 임의코드 실행을 입증한 실제 터미널 캡처](/writeups/mastg-term-rce.jpg)
 
 ---
 
@@ -264,7 +272,7 @@ ls: /sdcard/mstg.txt: No such file or directory   -> getClass RCE 차단됨
 
 이 에뮬레이터는 외부 인터넷이 막혀 있어(8.8.8.8 ping 100% 손실), 네트워크 케이스는 **자체 완결형 실험**으로 꾸렸다. 루트 권한으로 에뮬레이터 `/etc/hosts`에 `example.com`, `www.example.com`을 호스트 머신(`10.0.2.2`)으로 돌리고, 호스트에 로깅용 HTTP(80)/HTTPS(443) 서버를 띄웠다.
 
-**평문 채널(NETW_001).** 이 케이스는 `http://example.com`(평문)과 `https://example.com`을 각각 WebView로 로드한다. 스킴 자체가 평문이라 전송 구간이 그대로 노출된다(targetSdk 26은 기본적으로 cleartext 트래픽을 허용한다).
+**평문 채널(NETW_001).** 이 케이스는 `http://example.com`(평문)과 `https://example.com`을 각각 WebView로 로드한다. 스킴 자체가 평문이라 전송 구간이 노출되는 구조이고, targetSdk 26은 기본적으로 cleartext 트래픽을 허용한다. 다만 **솔직히 밝히면, 이 WebView 케이스 자체의 평문 요청을 내 로깅 서버로 캡처하지는 못했다.** WebView(크로미움)가 `/etc/hosts`를 무시하고 자체 DNS로 해석해 호스트의 로깅 서버에 도달하지 않았기 때문이다. 아래 SSL 핀 케이스는 Java 네트워크 스택을 쓰기 때문에 `/etc/hosts` 리다이렉트가 먹혀 **실제 전송 구간을 서버에서 수신**했다 — 평문 전송의 실측 캡처는 그쪽에서 확보했다.
 
 **SSL 핀 — Frida 우회.** 핀 케이스는 `HardenedX509TrustManager`를 쓰는데, 표준 CA 검증을 통과한 뒤 인증서 발급자가 `O=PortSwigger`인지까지 요구한다. 내 self-signed 인증서는 표준 검증에서 먼저 걸린다. **Frida 없이** 발화하면 정확히 그 지점에서 실패한다.
 
@@ -293,7 +301,7 @@ Java.perform(function () {
 });
 ```
 
-핀 케이스를 다시 발화하자 훅이 걸리고, **내 MITM 서버가 앱의 HTTPS 요청을 그대로 받았다.** 핀이 뚫린 것이다.
+핀 케이스를 다시 발화하자 훅이 걸리고, **내 MITM 서버가 앱의 HTTPS 요청을 그대로 받았다.** 핀이 뚫린 것이다(아래는 Frida 콘솔과 서버 수신 로그 텍스트다).
 
 ```text
 # Frida 쪽
@@ -309,11 +317,11 @@ Java.perform(function () {
 
 ## 마무리 — 직접 터뜨려 보고 남은 것
 
-24종을 하나씩 발화해 보며 몇 가지가 선명해졌다.
+배포 APK의 21개 테스트 케이스를 하나씩 발화해 보며 몇 가지가 선명해졌다.
 
 - **배포 바이너리는 공개 소스와 다를 수 있다.** SharedPreferences가 소스에선 `MODE_PRIVATE`인데 배포 APK에선 `MODE_WORLD_READABLE`이었다. 디컴파일 없이 소스만 봤다면 놓쳤을 지점이다.
 - **하드코딩·네이티브 키도 결국 추출된다.** SQLCipher 키 `S3cr3tString!!!`는 평문 `strings`엔 없었지만, 5KB짜리 `.so`를 디스어셈블하니 `.rodata` 상수로 바로 나왔다.
 - **플랫폼 기본값이 생각보다 많이 막는다.** `MODE_WORLD_READABLE` 금지(API 24+), 프로바이더 기본 non-exported(targetSdk 17+), WebView getClass RCE 차단(@JavascriptInterface, API 17+). 그래서 "코드가 취약하다"와 "이 환경에서 익스플로잇된다"를 분리해서 적어야 정확하다. 이걸 보려고 API 26과 API 23을 모두 돌렸다.
-- **그래도 뚫리는 건 확실히 뚫린다.** 평문 저장소, 자작 암호, SQL 인젝션 인증 우회, /sdcard를 통한 DexClassLoader 임의코드 실행, Frida SSL 핀 우회는 환경과 무관하게 재현됐다.
+- **그래도 뚫리는 건 확실히 뚫린다.** 평문 저장소(자격증명 추출), 자작 암호, SQL 인젝션 인증 우회, /sdcard를 통한 DexClassLoader 임의코드 실행, Frida SSL 핀 우회는 환경과 무관하게 재현됐다.
 
 취약점을 "설명"하는 것과 "직접 터뜨려 증거를 남기는" 것은 체감이 많이 달랐다. 특히 플랫폼이 막아주는 케이스들을 직접 확인하면서, 리포트에 "취약"이라고만 적으면 안 되고 "어떤 조건에서 실제로 성립하는가"까지 써야 한다는 걸 다시 느꼈다.
