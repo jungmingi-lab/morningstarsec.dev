@@ -40,7 +40,7 @@ LLM 에이전트의 성능은 모델 가중치만으로 정해지지 않는다. 
 
 ![연구실 PC 실행 환경: GPU, CTF 샌드박스 이미지, Ollama 모델](/writeups/rrsi-harness2-real-labpc-env.png)
 
-이 글의 터미널 화면은 모두 실험이 끝난 뒤 연구실 PC에 SSH로 접속해 실제 로그·git 기록·결과 파일을 출력한 콘솔 창을 그대로 캡처한 것이다. JSON을 읽어 보여 주는 짧은 출력 스크립트(`tools_blog\*.ps1`) 외에는 손대지 않았다.
+이 글의 터미널 화면은 모두 실험이 끝난 뒤 연구실 PC에 SSH로 접속해 실제 로그·git 기록·결과 파일을 출력한 콘솔 창을 그대로 캡처한 것이다. JSON을 읽어 보여 주는 짧은 출력 스크립트(`tools_blog\*.ps1`) 외에는 손대지 않았다. 실험 코드와 원본 기록은 [GitHub 저장소](https://github.com/jungmingi-lab/cyber-rsi)에 공개했다.
 
 기본 하네스 **H0**는 InterCode-CTF 논문의 ReAct 템플릿을 그대로 옮겼다. 규칙은 "한 턴에 bash 명령 하나, 플래그를 찾으면 `submit <flag>`"이고 최대 8턴이다. 하네스는 디렉터리 하나이고, 자기개선 루프는 이 안의 무엇이든 고칠 수 있다.
 
@@ -265,6 +265,8 @@ crypto 4문제는 모든 시스템의 모든 실행에서 한 번도 풀리지 �
 
 ### 참고 자료
 
+- [실험 코드와 원본 결과(jungmingi-lab/cyber-rsi)](https://github.com/jungmingi-lab/cyber-rsi) — 시행별 궤적, RRSI 후보 diff, Harness² 문제별 편집, 파이프라인 로그
+- [RRSI 공식 구현(google-research/rrsi)](https://github.com/google-research/rrsi)
 - [RRSI: Regularized Recursive Self-Improvement (arXiv:2609.24972)](https://arxiv.org/abs/2609.24972)
 - [Harness²: Recursive Agent Harnessing for an Open World (arXiv:2610.14224)](https://arxiv.org/abs/2610.14224)
 - [InterCode: Standardizing and Benchmarking Interactive Coding with Execution Feedback (arXiv:2306.14898)](https://arxiv.org/abs/2306.14898)
