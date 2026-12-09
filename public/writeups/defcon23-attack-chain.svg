@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" font-family="'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  <rect x="0.5" y="0.5" width="1199" height="639" rx="18" fill="#0d151b" stroke="#22303a"/>
+  <text x="58" y="66" fill="#5eead4" font-size="15" font-weight="700" letter-spacing="2" font-family="'JetBrains Mono','Consolas',monospace">DEF CON 23 · 2014 JEEP CHEROKEE</text>
+  <text x="58" y="112" fill="#f1f5f9" font-size="36" font-weight="800">셀룰러망에서 CAN 버스까지, 다섯 단계</text>
+  <text x="58" y="148" fill="#94a3b8" font-size="18">각 상자 아래 숫자는 IOActive 보고서에서 해당 내용을 확인한 쪽수다.</text>
+
+  <g font-size="16">
+    <!-- step boxes -->
+    <g>
+      <rect x="58" y="196" width="196" height="170" rx="14" fill="#111c24" stroke="#2b3b47"/>
+      <text x="78" y="232" fill="#f1f5f9" font-size="20" font-weight="700">① Sprint 3G</text>
+      <text x="78" y="264" fill="#cbd5e1">21.0.0.0/8 대역</text>
+      <text x="78" y="290" fill="#cbd5e1">단말끼리 직접 통신</text>
+      <text x="78" y="316" fill="#cbd5e1">허용</text>
+      <text x="78" y="350" fill="#5eead4" font-size="14" font-family="'JetBrains Mono','Consolas',monospace">p.42–46</text>
+    </g>
+    <text x="262" y="288" fill="#5eead4" font-size="26">→</text>
+    <g>
+      <rect x="292" y="196" width="196" height="170" rx="14" fill="#111c24" stroke="#2b3b47"/>
+      <text x="312" y="232" fill="#f1f5f9" font-size="20" font-weight="700">② D-Bus :6667</text>
+      <text x="312" y="264" fill="#cbd5e1">AUTH ANONYMOUS</text>
+      <text x="312" y="290" fill="#cbd5e1">명령 주입으로</text>
+      <text x="312" y="316" fill="#cbd5e1">OMAP 코드 실행</text>
+      <text x="312" y="350" fill="#5eead4" font-size="14" font-family="'JetBrains Mono','Consolas',monospace">p.28–29, 38</text>
+    </g>
+    <text x="496" y="288" fill="#5eead4" font-size="26">→</text>
+    <g>
+      <rect x="526" y="196" width="196" height="170" rx="14" fill="#111c24" stroke="#2b3b47"/>
+      <text x="546" y="232" fill="#f1f5f9" font-size="20" font-weight="700">③ V850 재플래시</text>
+      <text x="546" y="264" fill="#cbd5e1">펌웨어 서명 검증</text>
+      <text x="546" y="290" fill="#cbd5e1">없음</text>
+      <text x="546" y="316" fill="#cbd5e1">OMAP → SPI → V850</text>
+      <text x="546" y="350" fill="#5eead4" font-size="14" font-family="'JetBrains Mono','Consolas',monospace">p.48–66</text>
+    </g>
+    <text x="730" y="288" fill="#5eead4" font-size="26">→</text>
+    <g>
+      <rect x="760" y="196" width="180" height="170" rx="14" fill="#111c24" stroke="#2b3b47"/>
+      <text x="780" y="232" fill="#f1f5f9" font-size="20" font-weight="700">④ CAN 송신</text>
+      <text x="780" y="264" fill="#cbd5e1">SPI로 받은</text>
+      <text x="780" y="290" fill="#cbd5e1">CAN ID·데이터를</text>
+      <text x="780" y="316" fill="#cbd5e1">CAN-C/IHS로</text>
+      <text x="780" y="350" fill="#5eead4" font-size="14" font-family="'JetBrains Mono','Consolas',monospace">p.67–70</text>
+    </g>
+    <text x="948" y="288" fill="#5eead4" font-size="26">→</text>
+    <g>
+      <rect x="978" y="196" width="164" height="170" rx="14" fill="#111c24" stroke="#2b3b47"/>
+      <text x="998" y="232" fill="#f1f5f9" font-size="20" font-weight="700">⑤ 물리 제어</text>
+      <text x="998" y="264" fill="#cbd5e1">조향·브레이크</text>
+      <text x="998" y="290" fill="#cbd5e1">일부 조건에서만</text>
+      <text x="998" y="350" fill="#5eead4" font-size="14" font-family="'JetBrains Mono','Consolas',monospace">p.72–88</text>
+    </g>
+  </g>
+
+  <!-- boundary band -->
+  <rect x="58" y="400" width="430" height="40" rx="10" fill="#0f2a2a" stroke="#1f4d4a"/>
+  <text x="78" y="426" fill="#99f6e4" font-size="16">인포테인먼트 영역 (QNX · 네트워크 서비스)</text>
+  <rect x="526" y="400" width="616" height="40" rx="10" fill="#2a1a14" stroke="#5a3424"/>
+  <text x="546" y="426" fill="#fdba74" font-size="16">차량 제어 영역 (V850 · CAN · ECU)</text>
+
+  <g font-size="16">
+    <rect x="58" y="470" width="1084" height="96" rx="14" fill="#111c24" stroke="#2b3b47"/>
+    <text x="78" y="504" fill="#f1f5f9" font-size="18" font-weight="700">경계가 무너진 지점</text>
+    <text x="78" y="536" fill="#cbd5e1">두 영역은 칩이 나뉘어 있었지만, ②에서 얻은 권한으로 ③의 펌웨어 업데이트를 그대로 쓸 수 있었다.</text>
+    <text x="78" y="560" fill="#cbd5e1">물리적 분리만 있고 서명 검증이라는 신뢰 경계가 없었다.</text>
+  </g>
+
+  <text x="58" y="612" fill="#64748b" font-size="13" font-family="'JetBrains Mono','Consolas',monospace">drawn by luxferre · based on Miller &amp; Valasek, IOActive (2015)</text>
+</svg>
