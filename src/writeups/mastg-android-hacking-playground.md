@@ -12,7 +12,7 @@ summary: "OWASP MASTG Hacking Playground의 의도적으로 취약하게 만든 
 
 단순히 "이런 취약점이 있다"를 나열하는 대신, **배포된 APK를 디컴파일해 공개 소스와 다른 지점을 찾고**, 각 취약점을 실제로 터뜨려 **실측 증거(명령 출력·logcat·힙덤프·MITM 캡처)와 실제 캡처 스크린샷**으로 남기는 데 집중했다. 글 안에서 "직접 확인한 것"과 "플랫폼이 막아서 이론으로만 성립하는 것"을 구분해 적었다.
 
-> **범위와 증거에 관하여.** 배포 APK 매니페스트에는 실제 테스트 케이스 액티비티가 **21개**(+보조 2개: SQL 인젝션 프로바이더 구현, Best Practice)다. 처음에 목표로 잡았던 "24개"는 MASTG 위키 문서 기준이고, 이 배포 빌드에 구현된 건 21개였다. 아래 코드블록의 명령 출력은 전부 **에뮬레이터에서 실제로 실행한 adb 출력**이며, 그중 자격증명 추출과 임의코드 실행(RCE)은 **실제 콘솔 캡처 스크린샷**으로도 보강했다. 앱 화면 스크린샷은 `adb exec-out screencap`으로 찍은 실제 디바이스 캡처다.
+> **범위와 증거에 관하여.** 배포 APK 매니페스트에는 실제 테스트 케이스 액티비티가 **21개**(+보조 2개: SQL 인젝션 프로바이더 구현, Best Practice)다. 처음에 목표로 잡았던 "24개"는 MASTG 위키 문서 기준이고, 이 배포 빌드에 구현된 건 21개였다. 아래 코드블록의 명령 출력은 전부 **정품 API 26(Android 8.0.0) 에뮬레이터에서 실제로 실행한 adb/frida 출력**이며, 자격증명 추출·DexClassLoader RCE·Frida SSL 핀 우회·교차앱 클립보드 탈취·평문 HTTP 수신은 모두 **실제 콘솔/디바이스 캡처 스크린샷**으로 보강했다. 터미널 캡처는 Windows PrintWindow로 실제 콘솔 창을, 앱 화면 스크린샷은 `adb screencap`으로 실제 디바이스를 찍은 것이다(합성·렌더 이미지 없음).
 
 ## 실험 환경
 
@@ -22,7 +22,7 @@ summary: "OWASP MASTG Hacking Playground의 의도적으로 취약하게 만든 
 | 빌드 | debuggable=true, **targetSdk 26 / minSdk 21** |
 | 에뮬레이터 | Google APIs x86 **API 26**(주), **API 23**(MODE_WORLD_READABLE 재현) |
 | 정적 분석 | jadx 1.5.7, NDK llvm-objdump, Ghidra |
-| 동적 분석 | adb, Frida 17.31.0, 자작 로컬 HTTP/HTTPS 서버 |
+| 동적 분석 | adb, Frida 16.7.19(WSL 클라이언트 + 에뮬 frida-server), iptables 투명 프록시 + 자작 HTTP/HTTPS 로깅 서버 |
 
 환경을 세팅하면서 이 머신 특유의 제약을 두 가지 만났고, 둘 다 우회해야 했다.
 
@@ -89,7 +89,7 @@ admin|AdminPass
 
 위 세 건을 실제 콘솔에서 연속 실행한 캡처다. 신용카드 번호, `admin|AdminPass`, `L33tS3cr3t`가 그대로 추출된다(SQLite 행이 여러 개 찍힌 건 액티비티를 여러 번 발화해 레코드가 누적된 것).
 
-![저장소 평문 자격증명을 adb로 추출한 실제 터미널 캡처](/writeups/mastg-term-extraction.jpg)
+![저장소 평문 자격증명 추출(신용카드·admin\|AdminPass·L33tS3cr3t)과 DexClassLoader RCE를 API 26(Android 8.0.0) 에뮬레이터에서 실행한 실제 터미널 캡처](/writeups/mastg-term-extraction.png)
 
 **SharedPreferences — API 26 vs API 23.** 여기서 앞의 "배포 APK는 mode 1" 발견이 직접 드러난다.
 
@@ -197,12 +197,14 @@ E OMTG_DATAST_001_KeyStore: U4xywDk7JBdCcV9KJisucZpIelX53igI1BF3t6sLUPwX...  (Ba
 
 **서드파티(3rd Party) / 클립보드 / 키보드 캐시.** 서드파티 케이스는 매니페스트에 Fabric(Crashlytics) API 키 `489d9b39abe9f529a26895bb10637d445c94f29d`가 하드코딩돼 있고, 크래시를 외부 서비스로 보낸다. 키보드 캐시 케이스의 입력 필드는 `inputType`에 `textNoSuggestions`가 없어서, 민감 입력이 키보드 사전에 캐시된다(앞의 Bad Encryption 스크린샷 추천 바가 그 증거다).
 
-**클립보드 — 전역 읽기.** 클립보드는 시스템 전역 서비스라, 아무 권한 없이도 `getPrimaryClip()`으로 읽힌다. Frida로 앱 컨텍스트에서 민감 문자열을 클립보드에 복사(사용자 행위 모사)한 뒤, 권한 없이 그대로 읽어냈다.
+**클립보드 — 전역 읽기(교차앱 탈취).** 클립보드는 시스템 전역 서비스라, 아무 권한 없이도 `getPrimaryClip()`으로 읽힌다. 이걸 **두 프로세스로 분리해** 실제 탈취를 재현했다. ① 취약한 OMTG Clipboard 앱(frida로 사용자 복사 행위 모사)이 민감 문자열을 전역 클립보드에 올린다. ② **전혀 무관한 `com.android.calculator2`**(클립보드 권한 0개)에 frida로 붙어 `getPrimaryClip()`을 호출하니, 다른 앱이 올린 뱅킹 PIN과 카드번호가 그대로 읽혔다. (API 26은 포그라운드 제한이 없어 백그라운드 앱도 전역 클립보드를 읽는다 — 이 제한은 API 29부터 생겼다.)
 
 ```text
-[CLIP] sensitive text copied to GLOBAL clipboard (user action)
-[CLIP] getPrimaryClip() read with NO permission -> "BankPIN=4921 card=4111-1111-1111-1111"
+[CLIP-SET]   sg.vp.owasp_mobile.omtg_android copied to GLOBAL clipboard: "BankPIN=4921  Card=4111 1111 1111 1111  CVV=737"
+[CLIP-STEAL] com.android.calculator2 read the GLOBAL clipboard with NO permission -> "BankPIN=4921  Card=4111 1111 1111 1111  CVV=737"
 ```
+
+![무관한 계산기 앱(권한 0개)이 취약앱이 복사한 뱅킹 PIN·카드번호를 전역 클립보드에서 그대로 읽어낸 실제 터미널 캡처](/writeups/mastg-term-clipboard.png)
 
 ---
 
@@ -240,7 +242,7 @@ E Test: [PWNED] arbitrary DEX loaded via /sdcard -> runs in app UID. \
 
 앱이 자신의 권한으로 외부 저장소의 코드를 그대로 실행한 것이다. 아래가 실제 콘솔 캡처다 — `[PWNED]` 뒤에 앱 프로세스의 `uid=10077(u0_a77)`과 SELinux 컨텍스트 `u:r:untrusted_app`이 그대로 찍혔다.
 
-![DexClassLoader로 앱 UID 임의코드 실행을 입증한 실제 터미널 캡처](/writeups/mastg-term-rce.jpg)
+![DexClassLoader로 앱 UID 임의코드 실행을 입증한 실제 터미널 캡처 — `[PWNED]` 뒤 uid=10077(u0_a77), SELinux u:r:untrusted_app](/writeups/mastg-term-rce.png)
 
 ---
 
@@ -270,48 +272,57 @@ ls: /sdcard/mstg.txt: No such file or directory   -> getClass RCE 차단됨
 
 ## 6. 네트워크 — 평문 HTTP와 Frida SSL 핀 우회
 
-이 에뮬레이터는 외부 인터넷이 막혀 있어(8.8.8.8 ping 100% 손실), 네트워크 케이스는 **자체 완결형 실험**으로 꾸렸다. 루트 권한으로 에뮬레이터 `/etc/hosts`에 `example.com`, `www.example.com`을 호스트 머신(`10.0.2.2`)으로 돌리고, 호스트에 로깅용 HTTP(80)/HTTPS(443) 서버를 띄웠다.
+네트워크 케이스는 **투명 프록시(iptables DNAT)** 로 꾸렸다. API 26 에뮬레이터는 DNS가 정상이라 `example.com`/`www.example.com`을 실제 IP로 해석한다. 거기에 에뮬레이터에서 루트로 `iptables -t nat -A OUTPUT -p tcp --dport 80/443 -j DNAT --to 10.0.2.2:80/443`를 걸어, **목적지와 무관하게 80/443 트래픽을 전부 호스트 머신(`10.0.2.2`)의 로깅 서버로** 돌렸다. 호스트에는 평문 HTTP(80)와 self-signed TLS(443, SAN=`example.com`·`www.example.com`) 서버를 띄웠다.
 
-**평문 채널(NETW_001).** 이 케이스는 `http://example.com`(평문)과 `https://example.com`을 각각 WebView로 로드한다. 스킴 자체가 평문이라 전송 구간이 노출되는 구조이고, targetSdk 26은 기본적으로 cleartext 트래픽을 허용한다. 다만 **솔직히 밝히면, 이 WebView 케이스 자체의 평문 요청을 내 로깅 서버로 캡처하지는 못했다.** WebView(크로미움)가 `/etc/hosts`를 무시하고 자체 DNS로 해석해 호스트의 로깅 서버에 도달하지 않았기 때문이다. 아래 SSL 핀 케이스는 Java 네트워크 스택을 쓰기 때문에 `/etc/hosts` 리다이렉트가 먹혀 **실제 전송 구간을 서버에서 수신**했다 — 평문 전송의 실측 캡처는 그쪽에서 확보했다.
+**평문 채널(NETW_001) — 평문 요청을 그대로 수신했다.** 이 케이스는 `http://example.com`(평문)과 `https://example.com`을 각각 WebView로 로드한다. 앱의 WebView(Android 8 Chromium 69)가 보낸 평문 HTTP GET이 투명 프록시를 통해 내 서버에 그대로 들어왔고, 서버가 돌려준 페이지가 앱 화면 "1. Insecure web page"에 렌더됐다. 반면 "2. Secure web page"(https)는 WebView가 self-signed 인증서를 거부해 **공백**으로 남았다 — 평문은 새고 HTTPS는(신뢰된 CA 없이는) 막힌다는 걸 한 화면이 그대로 보여준다.
 
-**SSL 핀 — Frida 우회.** 핀 케이스는 `HardenedX509TrustManager`를 쓰는데, 표준 CA 검증을 통과한 뒤 인증서 발급자가 `O=PortSwigger`인지까지 요구한다. 내 self-signed 인증서는 표준 검증에서 먼저 걸린다. **Frida 없이** 발화하면 정확히 그 지점에서 실패한다.
+```text
+# MITM 서버 로그 (앱 WebView의 평문 요청 수신)
+[..] HTTP GET / Host=example.com UA=Mozilla/5.0 (Linux; Android 8.0.0; ...; wv) ... Chrome/69.0.3497.100 Mobile Safari/537.36
+```
+
+![NETW_001: 평문 WebView(위)는 MITM 서버 페이지를 렌더하고, HTTPS WebView(아래)는 자가서명 거부로 공백인 실제 디바이스 캡처](/writeups/mastg-netw001-cleartext.png)
+
+**SSL 핀(NETW_004) — Frida 우회.** 핀 케이스는 `HttpsURLConnection`으로 `https://www.example.com`에 붙으면서 `HardenedX509TrustManager`를 쓰는데, 표준 CA 검증을 통과한 뒤 인증서 발급자가 `O=PortSwigger`인지까지 요구한다. 내 self-signed 인증서는 표준 검증에서 먼저 걸린다. **Frida 없이** 발화하면 정확히 그 지점에서 실패한다.
 
 ```text
 # 기준선 (Frida 미적용)
-W System.err: Caused by: java.security.cert.CertPathValidatorException:
-              Trust anchor for certification path not found.
-    at sg.vp.owasp_mobile.OMTG_Android.HardenedX509TrustManager.checkServerTrusted(...:60)
+W System.err: javax.net.ssl.SSLHandshakeException:
+              java.security.cert.CertPathValidatorException: Trust anchor for certification path not found.
 ```
 
-이제 Frida로 신뢰 검증을 무력화한다. 앞서 말했듯 Windows에서 Frida 네이티브 모듈이 막혀 있어서, 구조가 조금 특이하다.
+이제 Frida로 신뢰 검증을 무력화한다. Windows에서 Frida 네이티브 모듈이 앱 제어 정책에 막혀 있어 구조가 조금 특이하다.
 
-1. 에뮬레이터를 루팅하고 `frida-server`(android-x86)를 올려 `0.0.0.0:27042`로 실행
+1. 에뮬레이터를 루팅하고 `frida-server` **16.7.19**(android-x86, 32비트)를 올려 `0.0.0.0:27042`로 실행
 2. WSL2는 NAT라 Windows의 localhost에 못 붙으므로, Windows에 **TCP 릴레이(`0.0.0.0:27043` → `127.0.0.1:27042`)**를 띄우고 WSL은 게이트웨이(`192.168.128.1:27043`)로 접속
-3. Frida 17은 `Java` 전역이 없어서, 브릿지를 자동 주입해주는 **Frida CLI**로 스크립트를 로드
+3. frida 16의 Java 브릿지가 **attach 모드에선 `_isAppProcess` 오류**로 죽었다. 그래서 앱을 **spawn**으로 띄워 브릿지를 정상 초기화한 뒤 스크립트를 로드했다(spawn에선 `Java.available=true`, ART 진입 정상).
 
-`HardenedX509TrustManager`와 플랫폼 TrustManager들의 `checkServerTrusted`를 무력화하는 스크립트를 걸고 앱을 spawn했다.
+표준 신뢰 평가가 실제로 터지는 `conscrypt.TrustManagerImpl`·`NetworkSecurityTrustManager`와 앱 자체의 `HardenedX509TrustManager`, 세 TrustManager의 `checkServerTrusted`를 모두 무력화했다.
 
 ```javascript
-Java.perform(function () {
-  Java.use('sg.vp.owasp_mobile.OMTG_Android.HardenedX509TrustManager')
-    .checkServerTrusted.overloads.forEach(function (ov) {
-      ov.implementation = function () { console.log('[SSL] BYPASSED'); };
-    });
-  // android.security.net.config.RootTrustManager / NetworkSecurityTrustManager 도 동일 처리
+['com.android.org.conscrypt.TrustManagerImpl',
+ 'android.security.net.config.NetworkSecurityTrustManager',
+ 'sg.vp.owasp_mobile.OMTG_Android.HardenedX509TrustManager'].forEach(function (n) {
+  Java.use(n).checkServerTrusted.overloads.forEach(function (ov) {
+    ov.implementation = function () { console.log('[SSL] ' + n + ' BYPASSED'); return; };
+  });
 });
 ```
 
-핀 케이스를 다시 발화하자 훅이 걸리고, **내 MITM 서버가 앱의 HTTPS 요청을 그대로 받았다.** 핀이 뚫린 것이다(아래는 Frida 콘솔과 서버 수신 로그 텍스트다).
+핀 케이스를 다시 발화하자 세 훅이 모두 걸리고, **내 MITM 서버가 앱의 HTTPS(`HttpsURLConnection`) 요청을 평문으로 그대로 받았다.** 핀이 뚫린 것이다.
 
 ```text
-# Frida 쪽
-[SSL] sg.vp.owasp_mobile.OMTG_Android.HardenedX509TrustManager.checkServerTrusted() BYPASSED
+# Frida 콘솔
+[SSL] hook installed: ...HardenedX509TrustManager.checkServerTrusted
+[SSL] HardenedX509TrustManager.checkServerTrusted() BYPASSED (system CA + O=PortSwigger issuer check skipped)
 
-# MITM 서버 쪽 (앱의 요청을 평문으로 수신)
+# MITM 서버 (앱의 HTTPS 요청을 복호화 수신)
 [..] HTTPS GET / Host=www.example.com UA=Dalvik/2.1.0 (Linux; U; Android 8.0.0; ...)
 ```
 
-인증서 핀 케이스(`SSL_Pinning_Certificate`, `res/raw/certificate`로 핀)도 같은 훅으로 우회되어 `Host=example.com` 요청이 서버에 들어왔다. 런타임 계측 앞에서 클라이언트 측 핀은 결국 무력화된다는 걸 before/after로 확인했다.
+![NETW_004 SSL 핀: Frida 미적용 시 SSLHandshakeException(핀 거부), Frida 적용 시 www.example.com HTTPS가 서버에 복호화 수신되는 before/after 실제 터미널 캡처](/writeups/mastg-term-ssl-bypass.png)
+
+런타임 계측 앞에서 클라이언트 측 핀은 결국 무력화된다는 걸 before/after로 확인했다. 인증서 핀 케이스(`SSL_Pinning_Certificate`, `res/raw/certificate`로 핀)도 같은 방식으로 우회된다.
 
 ---
 
