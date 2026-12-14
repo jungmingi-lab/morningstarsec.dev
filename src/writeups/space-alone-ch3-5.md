@@ -310,4 +310,4 @@ while True:
 - **No RELRO + `system@plt`의 존재**는 출제자가 깔아둔 길이다. 릴로케이션 테이블(`objdump -R`)을 먼저 보는 습관이 없었으면 한참 헤맸을 것이다.
 - **릭 파싱은 환경 상태에 민감하다.** `%s`가 카나리 널 LSB에서 멈추는 것, 카운트다운 `\r` 스팸 사이에서 6바이트 포인터를 집어내는 것, pwntools `libc.address` rebase의 부작용 — 전부 사소하지만 익스를 조용히 망가뜨린다.
 
-다음 편은 Chapter 6(Canary 우회)부터 이어서.
+다음 편은 [3편(Chapter 6-10)](/writeups/space-alone-ch6-10/)으로 이어진다.
