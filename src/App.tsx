@@ -282,7 +282,10 @@ function HomePage({ onWriteups }: { onWriteups: (event: MouseEvent<HTMLAnchorEle
       <div className="home-content">
         <section className="home-hero">
           <p className="home-eyebrow"><span aria-hidden="true" /> KALI · SECURITY RESEARCH</p>
-          <h1>{profile.name}</h1>
+          <div className="home-identity">
+            <img className="home-photo" src="/profile.webp" alt={`${profile.name} 프로필 사진`} width={360} height={453} />
+            <h1>{profile.name}</h1>
+          </div>
           <p className="home-affiliation">{profile.affiliation}</p>
           <p className="home-summary">정보보안 연구 · 취약점 분석 · CTF · AI 프로젝트</p>
           <div className="home-actions">

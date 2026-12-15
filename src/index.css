@@ -46,7 +46,9 @@ a { text-underline-offset: 4px; }
 .home-hero { width: 100%; margin: auto; padding: 8px 0 8px clamp(20px, 4vw, 38px); border-left: 2px solid var(--blue); }
 .home-eyebrow { display: flex; align-items: center; gap: 10px; color: var(--blue); font: 12px var(--mono); letter-spacing: .08em; }
 .home-eyebrow > span { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
-.home-hero h1 { margin: 28px 0 0; color: var(--text); font-size: clamp(42px, 8vw, 72px); font-weight: 600; letter-spacing: -.055em; line-height: 1.15; }
+.home-identity { display: flex; align-items: center; gap: clamp(16px, 2.4vw, 24px); margin-top: 28px; }
+.home-photo { flex: none; width: clamp(76px, 9vw, 96px); height: auto; aspect-ratio: 360 / 453; object-fit: cover; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.home-hero h1 { margin: 0; color: var(--text); font-size: clamp(42px, 8vw, 72px); font-weight: 600; letter-spacing: -.055em; line-height: 1.15; }
 .home-affiliation { margin: 16px 0 0; color: var(--text); font-size: 18px; font-weight: 500; }
 .home-summary { margin: 10px 0 0; color: var(--muted); font-size: 16px; line-height: 1.9; word-break: keep-all; }
 .home-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
