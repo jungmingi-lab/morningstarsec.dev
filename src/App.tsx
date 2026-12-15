@@ -251,7 +251,7 @@ function App() {
   }
 
   return (
-    <div className="site-shell min-h-screen overflow-x-hidden text-slate-100">
+    <div className="site-shell min-h-screen overflow-x-clip text-slate-100">
       <a className="skip-link" href="#main-content">본문으로 바로가기</a>
       <Seo route={route} />
       {route.page === 'writeups' && <BackgroundFX />}
