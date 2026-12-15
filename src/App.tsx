@@ -302,7 +302,13 @@ function HomePage({ onWriteups }: { onWriteups: (event: MouseEvent<HTMLAnchorEle
               <div className="home-result-group" key={category}>
                 <h2>{category}</h2>
                 <ul>
-                  {results.map((result) => <li key={result.name}>{result.name}</li>)}
+                  {results.map((result) => (
+                    <li key={result.name}>
+                      {result.name.split(/(CVE-\d{4}-\d+)/).map((part, index) =>
+                        index % 2 ? <span className="whitespace-nowrap" key={index}>{part}</span> : part,
+                      )}
+                    </li>
+                  ))}
                 </ul>
               </div>
             )

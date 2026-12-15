@@ -78,7 +78,7 @@
   ],
   "activities": [
     {
-      "name": "pypdf 보안 취약점 제보 · CVE 3건 배정",
+      "name": "pypdf 보안 취약점 제보 · CVE-2026-102995 · CVE-2026-102996 · CVE-2026-102999",
       "category": "경력/공모전",
       "date": "2026-10-01",
       "displayDate": "2026년 10월 확인",
@@ -93,18 +93,6 @@
     },
     {
       "name": "바른그립 CTO",
-      "category": "경력/공모전"
-    },
-    {
-      "name": "CVE-2026-102995",
-      "category": "경력/공모전"
-    },
-    {
-      "name": "CVE-2026-102996",
-      "category": "경력/공모전"
-    },
-    {
-      "name": "CVE-2026-102999",
       "category": "경력/공모전"
     },
     {
@@ -143,7 +131,19 @@
       "evidenceUrl": "https://www.huss.ac.kr/board.do?boardId=notice&contentId=sub0401&dataIdx=849&menuId=MENU_004001000000000&mode=view"
     },
     {
-      "name": "HyperSonic CTF 7위",
+      "name": "LISAthon 2026 ADAPT Finalist",
+      "category": "CTF/Wargame",
+      "date": "2026-12",
+      "displayDate": "2026년 12월",
+      "description": "LISAthon 2026 ADAPT 본선 진출 · 차량 CAN 버스 IDS 공격·방어(A&D) · 팀 DJU HACTOR"
+    },
+    {
+      "name": "FSI AI Red Teaming Competition 2nd Place (Team)",
+      "category": "CTF/Wargame",
+      "description": "금융보안원 주최 AI 레드티밍 팀전 2위"
+    },
+    {
+      "name": "HyperSonic CTF 7th Place",
       "category": "CTF/Wargame",
       "date": "2026-06",
       "displayDate": "2026년 6월",
@@ -152,18 +152,13 @@
       "evidenceUrl": "https://forge.hspace.io/competitions/69fd525e6cb856b6837dacba"
     },
     {
-      "name": "boro CTF 2026 Open Division 세계 6위",
+      "name": "boro CTF 2026 Open Division 6th Place (Global)",
       "category": "CTF/Wargame",
       "date": "2026-06",
       "displayDate": "2026년 6월",
       "description": "국제 온라인 boro CTF 2026 Open Division 세계 6위",
       "evidenceLabel": "boro CTF 공식 사이트",
       "evidenceUrl": "https://boroctf.com/"
-    },
-    {
-      "name": "금융보안원 주최 AI 레드티밍 팀전 2위",
-      "category": "경력/공모전",
-      "description": "금융보안원 주최 AI 레드티밍 팀전 2위"
     }
   ],
   "externalProfiles": [
