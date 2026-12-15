@@ -68,6 +68,10 @@ a { text-underline-offset: 4px; }
 .home-result-group h2 { margin: 0; color: var(--blue); font: 12px var(--mono); }
 .home-result-group ul { margin: 10px 0 0; padding: 0; list-style: none; }
 .home-result-group li { margin: 8px 0; color: var(--text); font-size: 14px; line-height: 1.7; word-break: keep-all; }
+.home-press li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 5px 0; font-size: 12.5px; line-height: 1.6; }
+.home-press a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); }
+.home-press a:hover { color: var(--blue); text-decoration-color: currentColor; }
+.home-press span { color: var(--muted); font: 11px var(--mono); }
 .site-header { height: 68px; border-bottom: 1px solid var(--line); background: var(--bar); }
 .site-header nav { min-height: 68px; }
 .brand-lockup { font-family: var(--mono); }

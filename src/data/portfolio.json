@@ -161,6 +161,32 @@
       "evidenceUrl": "https://boroctf.com/"
     }
   ],
+  "press": [
+    {
+      "title": "CO-SHOW IoT·AI 경진대회 장려상",
+      "outlet": "현대경제",
+      "date": "2026-11-26",
+      "url": "https://www.hdnews.co.kr/news/articleView.html?idxno=363950"
+    },
+    {
+      "title": "바이오헬스 리빙랩 경진대회 최우수상",
+      "outlet": "굿모닝충청",
+      "date": "2026-09-02",
+      "url": "https://www.goodmorningcc.com/news/articleView.html?idxno=451676"
+    },
+    {
+      "title": "앵커사업 공동 성과환류회 우수팀",
+      "outlet": "뉴시스",
+      "date": "2026-08-05",
+      "url": "https://n.news.naver.com/mnews/article/003/0014109902"
+    },
+    {
+      "title": "대전 동구 정책디자인단 경진대회 금상",
+      "outlet": "뉴시스",
+      "date": "2026-07-13",
+      "url": "https://n.news.naver.com/mnews/article/003/0014063373?sid=102"
+    }
+  ],
   "externalProfiles": [
     {
       "label": "GitHub 공식 프로필",

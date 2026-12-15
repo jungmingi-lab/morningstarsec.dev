@@ -15,6 +15,7 @@ import remarkGfm from 'remark-gfm'
 import {
   activities,
   interests,
+  press,
   profile,
 } from './data/portfolio'
 import {
@@ -315,6 +316,17 @@ function HomePage({ onWriteups }: { onWriteups: (event: MouseEvent<HTMLAnchorEle
               </div>
             )
           })}
+          <div className="home-result-group home-press">
+            <h2>보도자료</h2>
+            <ul>
+              {press.map((item) => (
+                <li key={item.url}>
+                  <a href={item.url} rel="noopener noreferrer" target="_blank">{item.title}</a>
+                  <span>{item.outlet} · {item.date.slice(0, 7).replace('-', '.')}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       </div>
     </main>

@@ -18,7 +18,7 @@ const writeupsDirectory = join(projectRoot, 'src', 'writeups')
 const portfolio = JSON.parse(
   readFileSync(join(projectRoot, 'src', 'data', 'portfolio.json'), 'utf8'),
 )
-const { activities, interests, profile } = portfolio
+const { activities, interests, press = [], profile } = portfolio
 
 const HOME_DESCRIPTION = profile.description
 const WRITEUPS_DESCRIPTION =
@@ -320,6 +320,12 @@ function renderHome() {
         </section>`
     })
     .join('')
+  const pressGroup = press.length
+    ? `<section class="border-t border-white/10 pt-5">
+          <h2 class="font-mono text-sm text-cyan-200">보도자료</h2>
+          <ul class="mt-3 space-y-2 text-sm leading-6 text-slate-200">${press.map((item) => `<li><a href="${escapeHtml(item.url)}" rel="noopener noreferrer">${escapeHtml(item.title)}</a> · ${escapeHtml(item.outlet)} · ${escapeHtml(item.date)}</li>`).join('')}</ul>
+        </section>`
+    : ''
 
   return `${STATIC_START}
     ${renderStaticHeader()}
@@ -335,7 +341,7 @@ function renderHome() {
         </div>
       </section>
     </main>
-    <section aria-label="CTF 및 수상 기록" class="section-shell grid gap-8 pb-14 sm:grid-cols-2">${achievementGroups}</section>
+    <section aria-label="CTF 및 수상 기록" class="section-shell grid gap-8 pb-14 sm:grid-cols-2">${achievementGroups}${pressGroup}</section>
     ${renderStaticFooter()}
     ${STATIC_END}`
 }

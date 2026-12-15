@@ -5,6 +5,7 @@ export const {
   contactLinks,
   externalProfiles,
   interests,
+  press,
   profile,
   projects,
   skills,
