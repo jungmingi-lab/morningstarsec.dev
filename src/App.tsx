@@ -254,7 +254,6 @@ function App() {
     <div className="site-shell min-h-screen overflow-x-clip text-slate-100">
       <a className="skip-link" href="#main-content">본문으로 바로가기</a>
       <Seo route={route} />
-      {route.page === 'writeups' && <BackgroundFX />}
       <Header
         menuOpen={menuOpen}
         route={route}
@@ -281,10 +280,10 @@ function HomePage({ onWriteups }: { onWriteups: (event: MouseEvent<HTMLAnchorEle
     <main id="main-content" className="home-page">
       <div className="home-content">
         <section className="home-hero">
-          <p className="home-eyebrow"><span aria-hidden="true" /> KALI · SECURITY RESEARCH</p>
+          <p className="home-prompt"><span>luxferre@kali</span>:<b>~</b>$ whoami</p>
           <div className="home-identity">
             <img className="home-photo" src="/profile.webp" alt={`${profile.name} 프로필 사진`} width={360} height={453} />
-            <h1>{profile.name}</h1>
+            <h1>{profile.name}<span className="home-cursor" aria-hidden="true">_</span></h1>
           </div>
           <p className="home-affiliation">{profile.affiliation}</p>
           <p className="home-summary">정보보안 연구 · 취약점 분석 · CTF · AI 프로젝트</p>
@@ -645,17 +644,6 @@ function SectionHeading({
       <p className="mt-5 text-base leading-8 text-slate-300 sm:text-lg">
         {description}
       </p>
-    </div>
-  )
-}
-
-function BackgroundFX() {
-  return (
-    <div aria-hidden="true" className="ambient-background pointer-events-none fixed inset-0 z-0">
-      <div className="ambient-red" />
-      <div className="ambient-blue" />
-      <div className="ambient-grid" />
-      <div className="scanline" />
     </div>
   )
 }
