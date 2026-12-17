@@ -78,6 +78,15 @@
   ],
   "activities": [
     {
+      "name": "PHP 보안 취약점 공동 제보 · CVE-2026-151083",
+      "category": "경력/공모전",
+      "date": "2026-12-17",
+      "displayDate": "2026년 12월 확인",
+      "description": "PHP mysqlnd greeting·column definition 패킷 over-read(메모리 노출) 취약점 공동 제보와 CVE-2026-151083 배정 · 공식 권고 공동 제보자 jungmingi-lab · 수정 버전 8.2.37/8.3.38/8.4.29/8.5.14/8.6.1",
+      "evidenceLabel": "공식 보안 권고 확인",
+      "evidenceUrl": "https://github.com/php/php-src/security/advisories/GHSA-588p-2r25-9crr"
+    },
+    {
       "name": "pypdf 보안 취약점 제보 · CVE-2026-102995 · CVE-2026-102996 · CVE-2026-102999",
       "category": "경력/공모전",
       "date": "2026-10-01",
