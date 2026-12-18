@@ -293,80 +293,103 @@ function renderHead(route) {
 }
 
 function renderStaticHeader() {
-  return `<header class="border-b border-white/10 bg-[#262c35]">
-      <nav aria-label="주요 메뉴" class="section-shell flex flex-wrap items-center gap-5 py-5">
-        <a class="font-semibold text-white" href="/">luxferre@kali</a>
-        <a href="/writeups/">연구 노트</a>
-        <a href="${profile.github}" rel="noopener noreferrer">GitHub</a>
-        <a href="mailto:${profile.email}">연락</a>
-      </nav>
+  return `<header class="masthead">
+      <div class="wrap masthead-inner">
+        <a class="site-title" href="/"><span class="site-title-name">${escapeHtml(profile.name)}</span><span class="site-title-tagline">${escapeHtml(profile.romanizedName)} · 정보보안 연구 노트</span></a>
+        <nav aria-label="주요 메뉴" class="main-nav">
+          <a href="/">홈</a>
+          <a href="/writeups/">글</a>
+          <a href="${profile.github}" rel="noopener noreferrer">GitHub</a>
+          <a href="mailto:${profile.email}">연락</a>
+        </nav>
+      </div>
     </header>`
 }
 
 function renderStaticFooter() {
-  return `<footer class="border-t border-white/10 px-4 py-8 text-sm text-slate-500">
-      <p class="section-shell">© 2026 ${escapeHtml(profile.name)}. 정민기 공식 포트폴리오.</p>
+  return `<footer class="site-footer">
+      <div class="wrap">© 2026 ${escapeHtml(profile.name)} · luxferre.cc</div>
     </footer>`
 }
 
-function renderHome() {
-  const achievementGroups = ['CTF/Wargame', '경력/공모전']
-    .map((category) => {
-      const results = activities.filter((activity) => activity.category === category)
-      if (!results.length) return ''
-      return `<section class="border-t border-white/10 pt-5">
-          <h2 class="font-mono text-sm text-cyan-200">${escapeHtml(category)}</h2>
-          <ul class="mt-3 space-y-2 text-sm leading-6 text-slate-200">${results.map((result) => `<li>${escapeHtml(result.name)}</li>`).join('')}</ul>
-        </section>`
-    })
-    .join('')
-  const pressGroup = press.length
-    ? `<section class="border-t border-white/10 pt-5">
-          <h2 class="font-mono text-sm text-cyan-200">보도자료</h2>
-          <ul class="mt-3 space-y-2 text-sm leading-6 text-slate-200">${press.map((item) => `<li><a href="${escapeHtml(item.url)}" rel="noopener noreferrer">${escapeHtml(item.title)}</a> · ${escapeHtml(item.outlet)} · ${escapeHtml(item.date)}</li>`).join('')}</ul>
-        </section>`
-    : ''
+function sortedWriteups() {
+  return [...writeups].sort((a, b) => b.date.localeCompare(a.date))
+}
 
+function renderPostSummary(writeup) {
+  return `<article class="post-summary">
+          <h2 class="entry-title"><a href="${writeupPath(writeup.slug)}">${escapeHtml(writeup.title)}</a></h2>
+          <p class="entry-meta"><time datetime="${writeup.date}">${escapeHtml(writeup.date)}</time> · ${escapeHtml(writeup.category)}</p>
+          <p class="entry-summary">${escapeHtml(writeup.summary)}</p>
+        </article>`
+}
+
+function renderStaticSidebar(includeProfile) {
+  const counts = new Map()
+  for (const writeup of writeups) counts.set(writeup.category, (counts.get(writeup.category) ?? 0) + 1)
+  const categories = [...counts.entries()]
+    .map(([category, count]) => `<li><a href="/writeups/?category=${encodeURIComponent(category)}">${escapeHtml(category)}</a><span class="count">${count}</span></li>`)
+    .join('')
+  const recent = sortedWriteups()
+    .slice(0, 5)
+    .map((writeup) => `<li><a href="${writeupPath(writeup.slug)}">${escapeHtml(writeup.title)}</a></li>`)
+    .join('')
+  let extra = ''
+  if (includeProfile) {
+    extra = ['CTF/Wargame', '경력/공모전']
+      .map((category) => {
+        const results = activities.filter((activity) => activity.category === category)
+        if (!results.length) return ''
+        return `<section class="widget"><h2 class="widget-title">${category === 'CTF/Wargame' ? 'CTF' : '수상 · CVE'}</h2><ul>${results.map((result) => `<li>${escapeHtml(result.name)}</li>`).join('')}</ul></section>`
+      })
+      .join('')
+    if (press.length) {
+      extra += `<section class="widget"><h2 class="widget-title">보도</h2><ul>${press.map((item) => `<li><a href="${escapeHtml(item.url)}" rel="noopener noreferrer">${escapeHtml(item.title)}</a><span class="widget-sub">${escapeHtml(item.outlet)} · ${escapeHtml(item.date)}</span></li>`).join('')}</ul></section>`
+    }
+  }
+  return `<aside class="sidebar" aria-label="사이드바">
+        <section class="widget"><h2 class="widget-title">카테고리</h2><ul>${categories}</ul></section>
+        <section class="widget"><h2 class="widget-title">최근 글</h2><ul>${recent}</ul></section>${extra}
+      </aside>`
+}
+
+function renderPage(main, includeProfile = false) {
   return `${STATIC_START}
+    <div class="site">
     ${renderStaticHeader()}
-    <main class="section-shell home-static min-h-[calc(100svh-68px)] px-6 py-24">
-      <section class="max-w-3xl border-l-2 border-cyan-300 pl-6 sm:pl-10">
-        <p class="text-sm tracking-widest text-cyan-200">KALI · SECURITY RESEARCH</p>
-        <h1 class="mt-7 text-5xl font-semibold leading-tight text-white">${escapeHtml(profile.name)}</h1>
-        <p class="mt-4 text-lg text-slate-200">${escapeHtml(profile.affiliation)}</p>
-        <p class="mt-3 leading-8 text-slate-300">정보보안 연구 · 취약점 분석 · CTF · AI 프로젝트</p>
-        <div class="mt-8 flex flex-wrap gap-3">
-          <a class="inline-flex min-h-11 items-center rounded border border-cyan-300 bg-cyan-300 px-4 font-medium text-slate-950" href="/writeups/">연구 노트 보기</a>
-          <a class="inline-flex min-h-11 items-center rounded border border-white/15 px-4 font-medium text-white" href="${profile.github}" rel="noopener noreferrer">GitHub 프로필</a>
-        </div>
-      </section>
-    </main>
-    <section aria-label="CTF 및 수상 기록" class="section-shell grid gap-8 pb-14 sm:grid-cols-2">${achievementGroups}${pressGroup}</section>
+    <div class="wrap layout">
+      ${main}
+      ${renderStaticSidebar(includeProfile)}
+    </div>
     ${renderStaticFooter()}
+    </div>
     ${STATIC_END}`
 }
 
-function renderWriteupList() {
-  const cards = writeups
-    .map(
-      (writeup) => `<article class="writeup-card">
-          <p class="text-sm text-cyan-200">${escapeHtml(writeup.category)} · <time datetime="${writeup.date}">${escapeHtml(writeup.date)}</time></p>
-          <h2 class="mt-2 text-xl font-semibold text-white"><a href="${writeupPath(writeup.slug)}">${escapeHtml(writeup.title)}</a></h2>
-          <p class="mt-3 leading-7 text-slate-300">${escapeHtml(writeup.summary)}</p>
-        </article>`,
-    )
-    .join('\n')
+function renderHome() {
+  const recent = sortedWriteups().slice(0, 6).map(renderPostSummary).join('\n')
+  return renderPage(`<main class="content">
+      <section class="intro" aria-label="소개">
+        <img class="intro-photo" src="/profile.webp" alt="${escapeHtml(profile.name)} 프로필 사진" width="360" height="453" />
+        <div>
+          <h1 class="intro-name">${escapeHtml(profile.name)}</h1>
+          <p class="intro-affiliation">${escapeHtml(profile.affiliation)}</p>
+          <p class="intro-summary">정보보안 연구 · 취약점 분석 · CTF · AI 프로젝트</p>
+        </div>
+      </section>
+      <h2 class="section-label">최근 글</h2>
+      ${recent}
+      <p class="more-link"><a href="/writeups/">모든 글 보기 (${writeups.length}) →</a></p>
+    </main>`, true)
+}
 
-  return `${STATIC_START}
-    ${renderStaticHeader()}
-    <main class="section-shell pt-32 pb-24">
-      <h1 class="text-4xl font-semibold text-white">연구 노트</h1>
-      <p class="mt-5 max-w-3xl leading-8 text-slate-300">${WRITEUPS_DESCRIPTION}</p>
-      <p class="mt-3 max-w-3xl leading-8 text-slate-300">관심 있는 분야의 글을 골라 읽어보세요. 개발, 취약점 분석, 논문 리뷰 등 실제로 살펴본 주제를 정리했습니다.</p>
-      <section aria-label="연구 노트 목록" class="mt-10 grid gap-4">${cards}</section>
-    </main>
-    ${renderStaticFooter()}
-    ${STATIC_END}`
+function renderWriteupList() {
+  const cards = sortedWriteups().map(renderPostSummary).join('\n')
+  return renderPage(`<main class="content">
+      <h1 class="page-title">글</h1>
+      <p class="page-description">${WRITEUPS_DESCRIPTION}</p>
+      <section aria-label="글 목록">${cards}</section>
+    </main>`)
 }
 
 function renderMarkdown(markdown) {
@@ -395,33 +418,25 @@ function renderMarkdown(markdown) {
 }
 
 function renderArticle(writeup) {
-  return `${STATIC_START}
-    ${renderStaticHeader()}
-    <main class="section-shell pt-32 pb-24">
-      <article>
-        <p class="text-sm text-cyan-200">${escapeHtml(writeup.category)} · <time datetime="${writeup.date}">${escapeHtml(writeup.date)}</time> · ${escapeHtml(writeup.readTime)}</p>
-        <h1 class="mt-5 text-4xl font-semibold text-white">${escapeHtml(writeup.title)}</h1>
-        <p class="mt-5 max-w-3xl leading-8 text-slate-300">${escapeHtml(writeup.summary)}</p>
-        <p class="mt-4 text-sm text-slate-400">${writeup.tags.map((tag) => `#${escapeHtml(tag)}`).join(' ')}</p>
-        <div class="markdown-body mt-10">${renderMarkdown(writeup.content)}</div>
+  return renderPage(`<main class="content">
+      <article class="post">
+        <header class="entry-header">
+          <h1 class="entry-title">${escapeHtml(writeup.title)}</h1>
+          <p class="entry-meta"><time datetime="${writeup.date}">${escapeHtml(writeup.date)}</time> · ${escapeHtml(writeup.category)} · ${escapeHtml(writeup.readTime)}</p>
+        </header>
+        <p class="entry-lead">${escapeHtml(writeup.summary)}</p>
+        <div class="markdown-body">${renderMarkdown(writeup.content)}</div>
+        <p class="entry-tags">${writeup.tags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join('')}</p>
       </article>
-      <a class="mt-10 inline-block text-cyan-200" href="/writeups/">연구 노트 목록으로 돌아가기</a>
-    </main>
-    ${renderStaticFooter()}
-    ${STATIC_END}`
+    </main>`)
 }
 
 function renderNotFound() {
-  return `${STATIC_START}
-    ${renderStaticHeader()}
-    <main class="section-shell pt-32 pb-24">
-      <p class="text-cyan-200">404</p>
-      <h1 class="mt-4 text-4xl font-semibold text-white">페이지 없음</h1>
-      <p class="mt-5 text-slate-300">주소가 변경되었거나 존재하지 않는 페이지</p>
-      <a class="primary-btn mt-8" href="/">정민기 포트폴리오 홈으로 이동</a>
-    </main>
-    ${renderStaticFooter()}
-    ${STATIC_END}`
+  return renderPage(`<main class="content">
+      <h1 class="page-title">페이지 없음</h1>
+      <p class="page-description">주소가 변경되었거나 존재하지 않는 페이지입니다.</p>
+      <p class="more-link"><a href="/">정민기 포트폴리오 홈으로 이동</a></p>
+    </main>`)
 }
 
 function replaceMarkedContent(document, start, end, replacement) {

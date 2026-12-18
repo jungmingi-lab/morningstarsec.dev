@@ -1,14 +1,3 @@
-import {
-  ArrowRight,
-  BookOpen,
-  ExternalLink,
-  GitBranch,
-  Menu,
-  Search,
-  Terminal,
-  X,
-  type LucideIcon,
-} from 'lucide-react'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -22,47 +11,24 @@ import {
   WRITEUP_CATEGORIES,
   writeups,
   type Writeup,
-  type WriteupCategory,
 } from './lib/writeups'
 
 type Route = {
   page: 'home' | 'writeups'
   slug?: string
+  category?: string
 }
 
-type CategoryFilter = '전체' | WriteupCategory
-
-const categoryOptions: CategoryFilter[] = [
-  '전체',
-  ...WRITEUP_CATEGORIES,
-]
 const achievementCategories = ['CTF/Wargame', '경력/공모전'] as const
 const writeupsDescription =
   '직접 만든 서비스, 분석한 취약점, 읽은 보안 논문과 실습 기록을 모았습니다. 무엇을 시도했고 어디서 막혔으며 어떻게 확인했는지 기록합니다.'
-
-const suggestedWriteups = [
-  {
-    slug: 'go-png-file-share',
-    label: '개발',
-    reason: 'PNG 업로드 서버를 만들며 파일 검증, 저장 경로, 공유 링크를 어떻게 처리했는지',
-  },
-  {
-    slug: 'pypdf-cve-2026-102996-mission-report',
-    label: '취약점 분석',
-    reason: 'pypdf 코드를 살펴본 이유부터 자원 소모 문제의 재현과 수정 확인까지',
-  },
-  {
-    slug: 'domino-effect-paper-review',
-    label: '논문 읽기',
-    reason: 'DOM Clobbering의 기본 개념과 TheThing·Hulk가 문제에 접근한 방식',
-  },
-] as const
 
 function readRoute(): Route {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
 
   if (path === '/writeups') {
-    return { page: 'writeups' }
+    const category = new URLSearchParams(window.location.search).get('category') ?? undefined
+    return { page: 'writeups', category }
   }
 
   if (path.startsWith('/writeups/')) {
@@ -84,6 +50,12 @@ function formatDate(value: string) {
 function writeupPath(slug: string) {
   return `/writeups/${encodeURIComponent(slug)}`
 }
+
+function categoryPath(category: string) {
+  return `/writeups/?category=${encodeURIComponent(category)}`
+}
+
+const sortedWriteups = [...writeups].sort((a, b) => b.date.localeCompare(a.date))
 
 function canonicalForRoute(route: Route) {
   if (route.page === 'home') {
@@ -227,7 +199,6 @@ function Seo({ route }: { route: Route }) {
 
 function App() {
   const [route, setRoute] = useState<Route>(() => readRoute())
-  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     const handlePopState = () => setRoute(readRoute())
@@ -235,444 +206,238 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
-  const goHome = (event: MouseEvent<HTMLAnchorElement>) => {
+  // Client-side navigation for every same-origin link (header, lists, sidebar, markdown).
+  const handleLinkClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return
+    }
+    const anchor = (event.target as HTMLElement).closest('a')
+    const href = anchor?.getAttribute('href')
+    if (!anchor || !href || !href.startsWith('/') || href.startsWith('//') || anchor.target) {
+      return
+    }
+    if (!(href === '/' || href.startsWith('/writeups'))) {
+      return
+    }
     event.preventDefault()
-    window.history.pushState({}, '', '/')
-    setRoute({ page: 'home' })
-    setMenuOpen(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  const goWriteups = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault()
-    window.history.pushState({}, '', '/writeups/')
-    setRoute({ page: 'writeups' })
-    setMenuOpen(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.history.pushState({}, '', href)
+    setRoute(readRoute())
+    window.scrollTo({ top: 0 })
   }
 
   return (
-    <div className="site-shell min-h-screen overflow-x-clip text-slate-100">
+    <div className="site" onClick={handleLinkClick}>
       <a className="skip-link" href="#main-content">본문으로 바로가기</a>
       <Seo route={route} />
-      <Header
-        menuOpen={menuOpen}
-        route={route}
-        onHome={goHome}
-        onMenuToggle={() => setMenuOpen((isOpen) => !isOpen)}
-        onWriteups={goWriteups}
-      />
-      {route.page === 'writeups' ? <WriteupsPage route={route} /> : <HomePage onWriteups={goWriteups} />}
+      <Header route={route} />
+      <div className="wrap layout">
+        {route.page === 'writeups' ? <WriteupsPage route={route} /> : <HomePage />}
+        <Sidebar route={route} />
+      </div>
       <Footer />
     </div>
   )
 }
 
-type HeaderProps = {
-  menuOpen: boolean
-  route: Route
-  onHome: (event: MouseEvent<HTMLAnchorElement>) => void
-  onMenuToggle: () => void
-  onWriteups: (event: MouseEvent<HTMLAnchorElement>) => void
-}
-
-function HomePage({ onWriteups }: { onWriteups: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+function Header({ route }: { route: Route }) {
   return (
-    <main id="main-content" className="home-page">
-      <div className="home-content">
-        <section className="home-hero">
-          <p className="home-prompt"><span>luxferre@kali</span>:<b>~</b>$ whoami</p>
-          <div className="home-identity">
-            <img className="home-photo" src="/profile.webp" alt={`${profile.name} 프로필 사진`} width={360} height={453} />
-            <h1>{profile.name}<span className="home-cursor" aria-hidden="true">_</span></h1>
-          </div>
-          <p className="home-affiliation">{profile.affiliation}</p>
-          <p className="home-summary">정보보안 연구 · 취약점 분석 · CTF · AI 프로젝트</p>
-          <div className="home-actions">
-            <a className="home-primary" href="/writeups/" onClick={onWriteups}>
-              연구 노트 보기 <ArrowRight className="size-4" aria-hidden="true" />
-            </a>
-            <a className="home-secondary" href={profile.github} rel="noopener noreferrer" target="_blank">
-              <GitBranch className="size-4" aria-hidden="true" /> GitHub 프로필
-            </a>
-          </div>
-        </section>
-        <section className="home-results" aria-label="CTF 및 수상 기록">
-          {achievementCategories.map((category) => {
-            const results = activities.filter((activity) => activity.category === category)
-            if (!results.length) return null
-            return (
-              <div className="home-result-group" key={category}>
-                <h2>{category}</h2>
-                <ul>
-                  {results.map((result) => (
-                    <li key={result.name}>
-                      {result.name.split(/(CVE-\d{4}-\d+)/).map((part, index) =>
-                        index % 2 ? <span className="whitespace-nowrap" key={index}>{part}</span> : part,
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          })}
-          <div className="home-result-group home-press">
-            <h2>보도자료</h2>
-            <ul>
-              {press.map((item) => (
-                <li key={item.url}>
-                  <a href={item.url} rel="noopener noreferrer" target="_blank">{item.title}</a>
-                  <span>{item.outlet} · {item.date.slice(0, 7).replace('-', '.')}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+    <header className="masthead">
+      <div className="wrap masthead-inner">
+        <a className="site-title" href="/">
+          <span className="site-title-name">{profile.name}</span>
+          <span className="site-title-tagline">{profile.romanizedName} · 정보보안 연구 노트</span>
+        </a>
+        <nav aria-label="주요 메뉴" className="main-nav">
+          <a href="/" aria-current={route.page === 'home' ? 'page' : undefined}>홈</a>
+          <a href="/writeups/" aria-current={route.page === 'writeups' ? 'page' : undefined}>글</a>
+          <a href={profile.github} rel="noopener noreferrer" target="_blank">GitHub</a>
+          <a href={`mailto:${profile.email}`}>연락</a>
+        </nav>
       </div>
-    </main>
-  )
-}
-
-function Header({
-  menuOpen,
-  route,
-  onHome,
-  onMenuToggle,
-  onWriteups,
-}: HeaderProps) {
-  const navClass = 'panel-nav-link'
-
-  return (
-    <header className="site-header fixed inset-x-0 top-0 z-50">
-      <nav
-        aria-label="주요 메뉴"
-        className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
-      >
-        <a
-          className="brand-lockup flex items-center gap-3"
-          href="/"
-          onClick={(event) => onHome(event)}
-        >
-          <img className="brand-logo" src="/favicon.svg" alt="" />
-          <span className="leading-tight">
-            <span className="brand-name block text-sm font-semibold">
-              luxferre<span className="brand-prompt">@kali</span>
-            </span>
-            <span className="brand-path block text-xs">
-              ~/security-lab
-            </span>
-          </span>
-        </a>
-
-        <div className="desktop-nav hidden items-center gap-1 p-1 md:flex">
-          <a className={navClass} href="/" onClick={(event) => onHome(event)}>
-            <span aria-hidden="true">~/</span> 홈
-          </a>
-          <a
-            className={`${navClass} ${route.page === 'writeups' ? 'is-active' : ''}`}
-            href="/writeups/"
-            onClick={onWriteups}
-          >
-            <span aria-hidden="true">&gt;</span> 연구 노트
-          </a>
-          <a className={navClass} href={`mailto:${profile.email}`}>
-            @ 연락
-          </a>
-        </div>
-
-        <a
-          className="header-github hidden items-center gap-2 px-3 py-2 text-sm font-medium md:inline-flex"
-          href={profile.github}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          <GitBranch className="size-4" aria-hidden="true" />
-          git://github
-        </a>
-
-        <button
-          className="mobile-menu-button grid size-10 place-items-center md:hidden"
-          type="button"
-          onClick={onMenuToggle}
-          aria-expanded={menuOpen}
-          aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'}
-          aria-controls="mobile-navigation"
-        >
-          {menuOpen ? (
-            <X className="size-5" aria-hidden="true" />
-          ) : (
-            <Menu className="size-5" aria-hidden="true" />
-          )}
-        </button>
-      </nav>
-
-      {menuOpen ? (
-        <div id="mobile-navigation" className="mobile-navigation px-4 py-4 md:hidden">
-          <div className="mx-auto grid max-w-7xl gap-2">
-            <a className={navClass} href="/" onClick={(event) => onHome(event)}>
-              ~/ 홈
-            </a>
-            <a className={navClass} href="/writeups/" onClick={onWriteups}>
-              &gt; 연구 노트
-            </a>
-            <a className={navClass} href={profile.github} rel="noopener noreferrer" target="_blank">
-              git://github
-            </a>
-            <a className={navClass} href={`mailto:${profile.email}`}>
-              @ 연락
-            </a>
-          </div>
-        </div>
-      ) : null}
     </header>
   )
 }
 
-
-type WriteupsPageProps = {
-  route: Route
+function PostSummary({ writeup }: { writeup: Writeup }) {
+  return (
+    <article className="post-summary">
+      <h2 className="entry-title">
+        <a href={`${writeupPath(writeup.slug)}/`}>{writeup.title}</a>
+      </h2>
+      <p className="entry-meta">
+        <time dateTime={writeup.date}>{formatDate(writeup.date)}</time>
+        <span aria-hidden="true"> · </span>
+        <a href={categoryPath(writeup.category)}>{writeup.category}</a>
+      </p>
+      <p className="entry-summary">{writeup.summary}</p>
+    </article>
+  )
 }
 
-function WriteupsPage({ route }: WriteupsPageProps) {
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<CategoryFilter>('전체')
-
-  const filteredWriteups = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-
-    return writeups.filter((writeup) => {
-      const matchesCategory = category === '전체' || writeup.category === category
-      const searchableText = [
-        writeup.title,
-        writeup.summary,
-        writeup.category,
-        writeup.difficulty,
-        ...writeup.tags,
-      ]
-        .join(' ')
-        .toLowerCase()
-      const matchesQuery =
-        normalizedQuery.length === 0 ||
-        searchableText.includes(normalizedQuery)
-
-      return matchesCategory && matchesQuery
-    })
-  }, [category, query])
-
-  const selectedWriteup = route.slug
-    ? writeups.find((writeup) => writeup.slug === route.slug)
-    : undefined
-
-  const selectWriteup = (
-    event: MouseEvent<HTMLAnchorElement>,
-    writeup: Writeup,
-  ) => {
-    event.preventDefault()
-    window.history.pushState({}, '', `${writeupPath(writeup.slug)}/`)
-    window.dispatchEvent(new PopStateEvent('popstate'))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
+function HomePage() {
   return (
-    <main id="main-content" tabIndex={-1} className="section-shell writeups-page pt-32 pb-24">
-      <SectionHeading
-        icon={BookOpen}
-        eyebrow="writeups"
-        title="연구 노트"
-        description={writeupsDescription}
-        headingLevel={route.slug ? 'h2' : 'h1'}
-      />
+    <main id="main-content" className="content">
+      <section className="intro" aria-label="소개">
+        <img className="intro-photo" src="/profile.webp" alt={`${profile.name} 프로필 사진`} width={360} height={453} />
+        <div>
+          <h1 className="intro-name">{profile.name}</h1>
+          <p className="intro-affiliation">{profile.affiliation}</p>
+          <p className="intro-summary">정보보안 연구 · 취약점 분석 · CTF · AI 프로젝트</p>
+        </div>
+      </section>
 
-      <div className="writeups-layout">
-        <nav aria-label="연구 노트 탐색" className="writeup-explorer">
-          <div className="notebook-panel-heading">
-            <h2>글 찾아보기</h2>
-            <span>{filteredWriteups.length}건</span>
-          </div>
-          <div className="explorer-content">
-            <label className="notebook-search">
-              <Search className="size-4" aria-hidden="true" />
-              <input
-                type="search"
-                aria-label="연구 노트 검색"
-                placeholder="제목 · 태그 · 주제 검색"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-
-            <div className="writeup-categories" aria-label="카테고리">
-              {categoryOptions.map((item) => (
-                <button
-                  className="filter-chip"
-                  key={item}
-                  type="button"
-                  aria-pressed={category === item}
-                  onClick={() => setCategory(item)}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-
-            <div className="writeup-list" tabIndex={0} aria-label="연구 노트 목록">
-              {filteredWriteups.map((writeup) => (
-                <a
-                  className="writeup-card"
-                  href={`${writeupPath(writeup.slug)}/`}
-                  key={writeup.slug}
-                  aria-current={selectedWriteup?.slug === writeup.slug ? 'page' : undefined}
-                  onClick={(event) => selectWriteup(event, writeup)}
-                >
-                  <span className="writeup-card-meta">{writeup.category} · {formatDate(writeup.date)}</span>
-                  <span className="writeup-card-title">{writeup.title}</span>
-                  <span className="writeup-card-summary">{writeup.summary}</span>
-                </a>
-              ))}
-              {filteredWriteups.length === 0 ? (
-                <p className="notebook-empty">조건에 맞는 글이 없습니다. 다른 검색어나 카테고리를 선택해 보세요.</p>
-              ) : null}
-            </div>
-          </div>
-        </nav>
-
-        <section className="notebook-article">
-          <div className="article-shell">
-          {route.slug && selectedWriteup ? (
-            <article className="min-w-0 [overflow-wrap:anywhere]">
-              <div className="notebook-article-meta">
-                <span className="notebook-category">
-                  {selectedWriteup.category}
-                </span>
-                <span>{formatDate(selectedWriteup.date)}</span>
-                <span>{selectedWriteup.readTime}</span>
-              </div>
-              <h1 className="notebook-article-title">
-                {selectedWriteup.title}
-              </h1>
-              <p className="notebook-article-summary">
-                {selectedWriteup.summary}
-              </p>
-              <div className="notebook-tags">
-                {selectedWriteup.tags.map((tag) => (
-                  <span className="mini-badge" key={tag}>
-                    #{tag}
-                  </span>
-                ))}
-              </div>
-              <div className="markdown-body">
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    table: ({ children, ...props }) => (
-                      <div className="markdown-table-scroll" role="region" aria-label="본문 표 · 좌우 스크롤" tabIndex={0}>
-                        <table {...props}>{children}</table>
-                      </div>
-                    ),
-                    a: ({ href, children, ...props }) => (
-                      <a
-                        href={href}
-                        rel="noopener noreferrer"
-                        target={href?.startsWith('http') ? '_blank' : undefined}
-                        {...props}
-                      >
-                        {children}
-                      </a>
-                    ),
-                  }}
-                >
-                  {selectedWriteup.content}
-                </ReactMarkdown>
-              </div>
-            </article>
-          ) : route.slug ? (
-            <div className="grid min-h-[420px] place-items-center text-center">
-              <div>
-                <Terminal className="mx-auto size-10 text-slate-500" aria-hidden="true" />
-                <p className="mt-4 text-slate-300">요청한 글을 찾을 수 없습니다.</p>
-                <a className="mt-3 inline-block text-blue-300 underline" href="/writeups/">글 목록으로 돌아가기</a>
-              </div>
-            </div>
-          ) : (
-            <div className="notebook-welcome">
-              <p className="notebook-welcome-kicker">처음 방문했다면</p>
-              <h2>관심 있는 글부터 읽어보세요</h2>
-              <p>
-                보안과 개발을 공부하면서 직접 해본 일을 적고 있습니다. 완성된 결과뿐 아니라
-                시작한 이유, 선택한 방법, 확인한 결과를 가능한 한 함께 남기려고 합니다.
-              </p>
-              <p>
-                왼쪽에서 분야를 선택하거나 제목·태그로 검색할 수 있습니다. 무엇을 먼저 읽을지
-                고민된다면 아래 세 글에서 시작해 보세요.
-              </p>
-              <div className="notebook-starting-points">
-                {suggestedWriteups.map(({ slug, label, reason }) => {
-                  const writeup = writeups.find((item) => item.slug === slug)
-                  return writeup ? (
-                    <a className="notebook-starting-point" href={`${writeupPath(slug)}/`} key={slug} onClick={(event) => selectWriteup(event, writeup)}>
-                      <span>{label}</span>
-                      <strong>{writeup.title}</strong>
-                      <small>{reason}</small>
-                      <span className="notebook-starting-point-action">글 읽기 <ArrowRight className="size-4" aria-hidden="true" /></span>
-                    </a>
-                  ) : null
-                })}
-              </div>
-            </div>
-          )}
-          </div>
-        </section>
-      </div>
+      <h2 className="section-label">최근 글</h2>
+      {sortedWriteups.slice(0, 6).map((writeup) => (
+        <PostSummary key={writeup.slug} writeup={writeup} />
+      ))}
+      <p className="more-link"><a href="/writeups/">모든 글 보기 ({writeups.length}) →</a></p>
     </main>
   )
 }
 
-type SectionHeadingProps = {
-  icon: LucideIcon
-  eyebrow: string
-  title: string
-  description: string
-  headingLevel?: 'h1' | 'h2'
-}
+function WriteupsPage({ route }: { route: Route }) {
+  const [query, setQuery] = useState('')
+  const selectedWriteup = route.slug ? writeups.find((writeup) => writeup.slug === route.slug) : undefined
 
-function SectionHeading({
-  description,
-  eyebrow,
-  headingLevel = 'h2',
-  icon: Icon,
-  title,
-}: SectionHeadingProps) {
-  const Heading = headingLevel
+  const filteredWriteups = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase()
+    return sortedWriteups.filter((writeup) => {
+      if (route.category && writeup.category !== route.category) return false
+      if (!normalizedQuery) return true
+      return [writeup.title, writeup.summary, writeup.category, ...writeup.tags].join(' ').toLowerCase().includes(normalizedQuery)
+    })
+  }, [query, route.category])
+
+  if (route.slug) {
+    return selectedWriteup ? <ArticlePage writeup={selectedWriteup} /> : (
+      <main id="main-content" className="content">
+        <h1 className="page-title">글을 찾을 수 없습니다</h1>
+        <p><a href="/writeups/">글 목록으로 돌아가기</a></p>
+      </main>
+    )
+  }
 
   return (
-    <div className="section-heading">
-      <div className="section-prompt">
-        <Icon className="size-4" aria-hidden="true" />
-        <span>root@luxferre</span>:<b>~/{eyebrow}</b>$
-      </div>
-      <Heading className="section-title">
-        {title}
-      </Heading>
-      <p className="mt-5 text-base leading-8 text-slate-300 sm:text-lg">
-        {description}
-      </p>
-    </div>
+    <main id="main-content" className="content">
+      <h1 className="page-title">{route.category ? `카테고리: ${route.category}` : '글'}</h1>
+      <p className="page-description">{writeupsDescription}</p>
+      <label className="search-box">
+        <span className="sr-only">글 검색</span>
+        <input type="search" placeholder="제목 · 태그 검색" value={query} onChange={(event) => setQuery(event.target.value)} />
+      </label>
+      {route.category ? <p className="filter-note"><a href="/writeups/">← 전체 글 보기</a></p> : null}
+      {filteredWriteups.map((writeup) => (
+        <PostSummary key={writeup.slug} writeup={writeup} />
+      ))}
+      {filteredWriteups.length === 0 ? <p className="empty">조건에 맞는 글이 없습니다.</p> : null}
+    </main>
+  )
+}
+
+function ArticlePage({ writeup }: { writeup: Writeup }) {
+  return (
+    <main id="main-content" className="content">
+      <article className="post">
+        <header className="entry-header">
+          <h1 className="entry-title">{writeup.title}</h1>
+          <p className="entry-meta">
+            <time dateTime={writeup.date}>{formatDate(writeup.date)}</time>
+            <span aria-hidden="true"> · </span>
+            <a href={categoryPath(writeup.category)}>{writeup.category}</a>
+            <span aria-hidden="true"> · </span>
+            {writeup.readTime}
+          </p>
+        </header>
+        <p className="entry-lead">{writeup.summary}</p>
+        <div className="markdown-body">
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              table: ({ children, ...props }) => (
+                <div className="markdown-table-scroll" role="region" aria-label="본문 표 · 좌우 스크롤" tabIndex={0}>
+                  <table {...props}>{children}</table>
+                </div>
+              ),
+              a: ({ href, children, ...props }) => (
+                <a href={href} rel="noopener noreferrer" target={href?.startsWith('http') ? '_blank' : undefined} {...props}>
+                  {children}
+                </a>
+              ),
+            }}
+          >
+            {writeup.content}
+          </ReactMarkdown>
+        </div>
+        {writeup.tags.length ? (
+          <p className="entry-tags">{writeup.tags.map((tag) => <span key={tag}>#{tag}</span>)}</p>
+        ) : null}
+      </article>
+    </main>
+  )
+}
+
+function Sidebar({ route }: { route: Route }) {
+  const categoryCounts = WRITEUP_CATEGORIES.map((category) => ({
+    category,
+    count: writeups.filter((writeup) => writeup.category === category).length,
+  })).filter(({ count }) => count > 0)
+
+  return (
+    <aside className="sidebar" aria-label="사이드바">
+      <section className="widget">
+        <h2 className="widget-title">카테고리</h2>
+        <ul>
+          {categoryCounts.map(({ category, count }) => (
+            <li key={category}>
+              <a href={categoryPath(category)} aria-current={route.category === category ? 'page' : undefined}>{category}</a>
+              <span className="count">{count}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="widget">
+        <h2 className="widget-title">최근 글</h2>
+        <ul>
+          {sortedWriteups.slice(0, 5).map((writeup) => (
+            <li key={writeup.slug}><a href={`${writeupPath(writeup.slug)}/`}>{writeup.title}</a></li>
+          ))}
+        </ul>
+      </section>
+
+      {route.page === 'home' ? (
+        <>
+          {achievementCategories.map((category) => {
+            const results = activities.filter((activity) => activity.category === category)
+            if (!results.length) return null
+            return (
+              <section className="widget" key={category}>
+                <h2 className="widget-title">{category === 'CTF/Wargame' ? 'CTF' : '수상 · CVE'}</h2>
+                <ul>{results.map((result) => <li key={result.name}>{result.name}</li>)}</ul>
+              </section>
+            )
+          })}
+          <section className="widget">
+            <h2 className="widget-title">보도</h2>
+            <ul>
+              {press.map((item) => (
+                <li key={item.url}>
+                  <a href={item.url} rel="noopener noreferrer" target="_blank">{item.title}</a>
+                  <span className="widget-sub">{item.outlet} · {item.date.slice(0, 7).replace('-', '.')}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      ) : null}
+    </aside>
   )
 }
 
 function Footer() {
   return (
-    <footer className="system-footer relative z-10 px-4 py-5 text-sm">
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p><span className="footer-status" /> <span className="footer-wordmark">LUXFERRE@KALI</span> © 2026 {profile.name}</p>
-        <a
-          className="inline-flex items-center gap-2 transition"
-          href={`${profile.siteUrl}/`}
-        >
-          {profile.siteUrl.replace('https://', '')}
-          <ExternalLink className="size-4" aria-hidden="true" />
-        </a>
-      </div>
+    <footer className="site-footer">
+      <div className="wrap">© 2026 {profile.name} · <a href="/">{profile.siteUrl.replace('https://', '')}</a></div>
     </footer>
   )
 }
