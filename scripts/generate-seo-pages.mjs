@@ -131,6 +131,17 @@ function routeMetadata(route) {
     }
   }
 
+  if (route.kind === 'about') {
+    return {
+      canonical: `${profile.siteUrl}/about/`,
+      description: `${profile.name}의 수상, 취약점 제보(CVE), CTF, 경력 기록`,
+      ogDescription: `${profile.name}의 수상, 취약점 제보(CVE), CTF, 경력 기록`,
+      ogType: 'profile',
+      robots: 'index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1',
+      title: 'About · 수상 및 경력 | 정민기',
+    }
+  }
+
   if (route.kind === 'writeups') {
     return {
       canonical: `${profile.siteUrl}/writeups/`,
@@ -233,6 +244,19 @@ function structuredData(route, metadata) {
     }
   }
 
+  if (route.kind === 'about') {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'AboutPage',
+      '@id': `${metadata.canonical}#about`,
+      url: metadata.canonical,
+      name: metadata.title,
+      isPartOf: { '@id': websiteId },
+      mainEntity: { '@id': personId },
+      inLanguage: 'ko-KR',
+    }
+  }
+
   if (route.kind === 'article') {
     return {
       '@context': 'https://schema.org',
@@ -299,6 +323,7 @@ function renderStaticHeader() {
         <nav aria-label="주요 메뉴" class="main-nav">
           <a href="/">홈</a>
           <a href="/writeups/">글</a>
+          <a href="/about/">About</a>
           <a href="${profile.github}" rel="noopener noreferrer">GitHub</a>
           <a href="mailto:${profile.email}">연락</a>
         </nav>
@@ -380,7 +405,39 @@ function renderHome() {
       <h2 class="section-label">최근 글</h2>
       ${recent}
       <p class="more-link"><a href="/writeups/">모든 글 보기 (${writeups.length}) →</a></p>
-    </main>`, true)
+    </main>`)
+}
+
+function groupActivities() {
+  const groups = [
+    { title: '취약점 제보 · CVE', items: [] },
+    { title: '수상', items: [] },
+    { title: 'CTF', items: [] },
+    { title: '경력 · 활동', items: [] },
+  ]
+  for (const activity of activities) {
+    if (activity.name.includes('CVE')) groups[0].items.push(activity)
+    else if (activity.category === 'CTF/Wargame') groups[2].items.push(activity)
+    else if (/(상|Award)$/.test(activity.name)) groups[1].items.push(activity)
+    else groups[3].items.push(activity)
+  }
+  return groups.filter((group) => group.items.length > 0)
+}
+
+function renderAbout() {
+  const groups = groupActivities()
+    .map((group) => `<section class="about-group"><h2 class="about-group-title">${escapeHtml(group.title)}</h2><ul class="about-list">${group.items
+      .map((item) => `<li><span class="about-item-name">${escapeHtml(item.name)}</span>${item.displayDate ? `<span class="about-item-date">${escapeHtml(item.displayDate)}</span>` : ''}${item.description && item.description !== item.name ? `<span class="about-item-desc">${escapeHtml(item.description)}</span>` : ''}</li>`)
+      .join('')}</ul></section>`)
+    .join('')
+  const pressGroup = press.length
+    ? `<section class="about-group"><h2 class="about-group-title">보도</h2><ul class="about-list">${press.map((item) => `<li><a class="about-item-name" href="${escapeHtml(item.url)}" rel="noopener noreferrer">${escapeHtml(item.title)}</a><span class="about-item-date">${escapeHtml(item.outlet)} · ${escapeHtml(item.date)}</span></li>`).join('')}</ul></section>`
+    : ''
+  return renderPage(`<main class="content">
+      <h1 class="page-title">About</h1>
+      <p class="page-description">${escapeHtml(profile.affiliation)} ${escapeHtml(profile.name)}의 수상, 취약점 제보, CTF, 경력 기록입니다.</p>
+      ${groups}${pressGroup}
+    </main>`)
 }
 
 function renderWriteupList() {
@@ -452,7 +509,9 @@ function renderDocument(template, route) {
   const staticContent =
     route.kind === 'home'
       ? renderHome()
-      : route.kind === 'writeups'
+      : route.kind === 'about'
+        ? renderAbout()
+        : route.kind === 'writeups'
         ? renderWriteupList()
         : route.kind === 'article'
           ? renderArticle(route.writeup)
@@ -481,6 +540,7 @@ function writeDocument(relativePath, content) {
 function renderSitemap() {
   const urls = [
     `${profile.siteUrl}/`,
+    `${profile.siteUrl}/about/`,
     `${profile.siteUrl}/writeups/`,
     ...writeups.map(
       (writeup) => `${profile.siteUrl}${writeupPath(writeup.slug)}`,
@@ -493,6 +553,7 @@ function renderSitemap() {
 
 const template = readFileSync(join(distDirectory, 'index.html'), 'utf8')
 writeDocument('index.html', renderDocument(template, { kind: 'home' }))
+writeDocument(join('about', 'index.html'), renderDocument(template, { kind: 'about' }))
 writeDocument(
   join('writeups', 'index.html'),
   renderDocument(template, { kind: 'writeups' }),

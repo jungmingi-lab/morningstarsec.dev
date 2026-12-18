@@ -14,17 +14,39 @@ import {
 } from './lib/writeups'
 
 type Route = {
-  page: 'home' | 'writeups'
+  page: 'home' | 'writeups' | 'about'
   slug?: string
   category?: string
 }
 
-const achievementCategories = ['CTF/Wargame', '경력/공모전'] as const
+type Activity = (typeof activities)[number]
+
+// About page groups: CVE reports, awards, CTF results, and roles.
+function groupActivities() {
+  const groups: { title: string; items: Activity[] }[] = [
+    { title: '취약점 제보 · CVE', items: [] },
+    { title: '수상', items: [] },
+    { title: 'CTF', items: [] },
+    { title: '경력 · 활동', items: [] },
+  ]
+  for (const activity of activities) {
+    const category = 'category' in activity ? activity.category : undefined
+    if (activity.name.includes('CVE')) groups[0].items.push(activity)
+    else if (category === 'CTF/Wargame') groups[2].items.push(activity)
+    else if (/(상|Award)$/.test(activity.name)) groups[1].items.push(activity)
+    else groups[3].items.push(activity)
+  }
+  return groups.filter((group) => group.items.length > 0)
+}
 const writeupsDescription =
   '직접 만든 서비스, 분석한 취약점, 읽은 보안 논문과 실습 기록을 모았습니다. 무엇을 시도했고 어디서 막혔으며 어떻게 확인했는지 기록합니다.'
 
 function readRoute(): Route {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
+
+  if (path === '/about') {
+    return { page: 'about' }
+  }
 
   if (path === '/writeups') {
     const category = new URLSearchParams(window.location.search).get('category') ?? undefined
@@ -60,6 +82,10 @@ const sortedWriteups = [...writeups].sort((a, b) => b.date.localeCompare(a.date)
 function canonicalForRoute(route: Route) {
   if (route.page === 'home') {
     return `${profile.siteUrl}/`
+  }
+
+  if (route.page === 'about') {
+    return `${profile.siteUrl}/about/`
   }
 
   return route.slug
@@ -128,6 +154,19 @@ function buildStructuredData(route: Route, selectedWriteup?: Writeup) {
     }
   }
 
+  if (route.page === 'about') {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'AboutPage',
+      '@id': `${canonical}#about`,
+      url: canonical,
+      name: `About | ${profile.name}`,
+      isPartOf: { '@id': websiteId },
+      mainEntity: { '@id': personId },
+      inLanguage: 'ko-KR',
+    }
+  }
+
   if (selectedWriteup && route.slug) {
     return {
       '@context': 'https://schema.org',
@@ -167,7 +206,9 @@ function Seo({ route }: { route: Route }) {
       ? `${selectedWriteup.title} | 정민기 정보보안 포트폴리오`
       : route.page === 'writeups'
         ? '연구 노트 | 정민기'
-        : `정민기 | ${profile.title}`
+        : route.page === 'about'
+          ? 'About · 수상 및 경력 | 정민기'
+          : `정민기 | ${profile.title}`
     const description = selectedWriteup
       ? selectedWriteup.summary
       : route.page === 'writeups'
@@ -216,7 +257,7 @@ function App() {
     if (!anchor || !href || !href.startsWith('/') || href.startsWith('//') || anchor.target) {
       return
     }
-    if (!(href === '/' || href.startsWith('/writeups'))) {
+    if (!(href === '/' || href.startsWith('/writeups') || href.startsWith('/about'))) {
       return
     }
     event.preventDefault()
@@ -231,7 +272,7 @@ function App() {
       <Seo route={route} />
       <Header route={route} />
       <div className="wrap layout">
-        {route.page === 'writeups' ? <WriteupsPage route={route} /> : <HomePage />}
+        {route.page === 'writeups' ? <WriteupsPage route={route} /> : route.page === 'about' ? <AboutPage /> : <HomePage />}
         <Sidebar route={route} />
       </div>
       <Footer />
@@ -250,6 +291,7 @@ function Header({ route }: { route: Route }) {
         <nav aria-label="주요 메뉴" className="main-nav">
           <a href="/" aria-current={route.page === 'home' ? 'page' : undefined}>홈</a>
           <a href="/writeups/" aria-current={route.page === 'writeups' ? 'page' : undefined}>글</a>
+          <a href="/about/" aria-current={route.page === 'about' ? 'page' : undefined}>About</a>
           <a href={profile.github} rel="noopener noreferrer" target="_blank">GitHub</a>
           <a href={`mailto:${profile.email}`}>연락</a>
         </nav>
@@ -405,32 +447,41 @@ function Sidebar({ route }: { route: Route }) {
         </ul>
       </section>
 
-      {route.page === 'home' ? (
-        <>
-          {achievementCategories.map((category) => {
-            const results = activities.filter((activity) => activity.category === category)
-            if (!results.length) return null
-            return (
-              <section className="widget" key={category}>
-                <h2 className="widget-title">{category === 'CTF/Wargame' ? 'CTF' : '수상 · CVE'}</h2>
-                <ul>{results.map((result) => <li key={result.name}>{result.name}</li>)}</ul>
-              </section>
-            )
-          })}
-          <section className="widget">
-            <h2 className="widget-title">보도</h2>
-            <ul>
-              {press.map((item) => (
-                <li key={item.url}>
-                  <a href={item.url} rel="noopener noreferrer" target="_blank">{item.title}</a>
-                  <span className="widget-sub">{item.outlet} · {item.date.slice(0, 7).replace('-', '.')}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </>
-      ) : null}
     </aside>
+  )
+}
+
+function AboutPage() {
+  return (
+    <main id="main-content" className="content">
+      <h1 className="page-title">About</h1>
+      <p className="page-description">{profile.affiliation} {profile.name}의 수상, 취약점 제보, CTF, 경력 기록입니다.</p>
+      {groupActivities().map((group) => (
+        <section className="about-group" key={group.title}>
+          <h2 className="about-group-title">{group.title}</h2>
+          <ul className="about-list">
+            {group.items.map((item) => (
+              <li key={item.name}>
+                <span className="about-item-name">{item.name}</span>
+                {'displayDate' in item && item.displayDate ? <span className="about-item-date">{item.displayDate}</span> : null}
+                {item.description && item.description !== item.name ? <span className="about-item-desc">{item.description}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <section className="about-group">
+        <h2 className="about-group-title">보도</h2>
+        <ul className="about-list">
+          {press.map((item) => (
+            <li key={item.url}>
+              <a className="about-item-name" href={item.url} rel="noopener noreferrer" target="_blank">{item.title}</a>
+              <span className="about-item-date">{item.outlet} · {item.date.slice(0, 7).replace('-', '.')}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </main>
   )
 }
 
