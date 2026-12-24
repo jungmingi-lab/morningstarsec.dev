@@ -8,7 +8,7 @@ readTime: "7 min read"
 summary: "직접 만든 파이썬 디버거 debugger.py의 실행 방법과 전체 명령어, 추가 기능 history·catch·조건부 break의 사용법을 정리한 메뉴얼."
 ---
 
-> 프로그램: [debugger.py](/labs/pydebugger/debugger.py) · 예제: [markup.py](/labs/pydebugger/examples/markup.py) · [recursion.py](/labs/pydebugger/examples/recursion.py) · [exceptions.py](/labs/pydebugger/examples/exceptions.py) · [테스트](/labs/pydebugger/tests/test_debugger.py)<br>
+> 프로그램: [debugger.py](/labs/pydebugger/debugger.py) · 예제: [markup.py](/labs/pydebugger/examples/markup.py) · [recursion.py](/labs/pydebugger/examples/recursion.py) · [exceptions.py](/labs/pydebugger/examples/exceptions.py) · [테스트](/labs/pydebugger/tests/test_debugger.py)  
 > 만든 과정과 동작 원리: [파이썬 디버거 직접 만들기](/writeups/python-debugger-from-scratch/)
 
 `debugger.py`는 파이썬 프로그램을 원하는 곳에서 멈추고, 그 순간의 변수와 호출 스택을 살펴보는 명령줄 디버거다.

@@ -10,8 +10,8 @@ summary: "The Debugging Book을 읽고 표준 라이브러리만으로 파이썬
 
 디버거에서 `next`를 누르면 한 줄이 실행되고 프로그램이 다시 멈춘다. 실행 중인 프로그램을 어떻게 멈추고, 그 안의 변수는 어떻게 읽는 걸까. [The Debugging Book](https://www.debuggingbook.org/)의 세 챕터([Introduction to Debugging](https://www.debuggingbook.org/html/Intro_Debugging.html), [Tracing Executions](https://www.debuggingbook.org/html/Tracer.html), [How Debuggers Work](https://www.debuggingbook.org/html/Debugger.html))를 읽고 파이썬 디버거를 직접 만들며 정리했다.
 
-> 프로그램: [debugger.py](/labs/pydebugger/debugger.py) · 예제: [markup.py](/labs/pydebugger/examples/markup.py) · [recursion.py](/labs/pydebugger/examples/recursion.py) · [exceptions.py](/labs/pydebugger/examples/exceptions.py) · [테스트](/labs/pydebugger/tests/test_debugger.py)<br>
-> 메뉴얼: [파이썬 디버거 메뉴얼](/writeups/python-debugger-manual/) · [MANUAL.md](/labs/pydebugger/MANUAL.md)<br>
+> 프로그램: [debugger.py](/labs/pydebugger/debugger.py) · 예제: [markup.py](/labs/pydebugger/examples/markup.py) · [recursion.py](/labs/pydebugger/examples/recursion.py) · [exceptions.py](/labs/pydebugger/examples/exceptions.py) · [테스트](/labs/pydebugger/tests/test_debugger.py)  
+> 메뉴얼: [파이썬 디버거 메뉴얼](/writeups/python-debugger-manual/) · [MANUAL.md](/labs/pydebugger/MANUAL.md)  
 > 환경: Python 3.15 (3.13 이상 필요), 표준 라이브러리만 사용
 
 ## 1. 파이썬이 코드를 실행하는 방식
@@ -60,7 +60,7 @@ return add 5 {'a': 2, 'b': 3, 'c': 5} 5
 
 이벤트는 `call`, `line`, `return`, `exception` 네 가지를 사용했다. (바이트코드 단위의 `opcode`도 있지만 기본으로 꺼져 있다.) 출력에서 두 가지를 확인할 수 있다.
 
-첫째, **`line`은 그 줄을 실행하기 직전에 온다.** 4번 줄에서는 아직 `c`가 없다. 디버거가 가리키는 줄은 방금 한 일이 아니라 이제 할 일이다.
+첫째, **line은 그 줄을 실행하기 직전에 온다.** 4번 줄에서는 아직 `c`가 없다. 디버거가 가리키는 줄은 방금 한 일이 아니라 이제 할 일이다.
 
 둘째, 추적 함수는 **자기 자신을 반환한다.** 등록한 함수는 `call`에서 불리고, 이때 반환한 함수가 그 프레임의 나머지 이벤트를 받는다. `None`을 반환하면 그 함수의 `line`은 오지 않는다. 내 코드가 아닌 라이브러리를 건너뛸 때 이 성질을 썼다.
 
@@ -77,21 +77,21 @@ traceit()            파이썬이 이벤트마다 호출
 
 ### 사용한 파이썬 문법
 
-**`with`와 컨텍스트 매니저.** `with Debugger():`에 들어갈 때 `__enter__`가 추적을 켜고, 나갈 때 `__exit__`가 끈다. 중간에 예외가 나도 `__exit__`는 실행되므로 추적이 켜진 채 남지 않는다.
+**with와 컨텍스트 매니저.** `with Debugger():`에 들어갈 때 `__enter__`가 추적을 켜고, 나갈 때 `__exit__`가 끈다. 중간에 예외가 나도 `__exit__`는 실행되므로 추적이 켜진 채 남지 않는다.
 
-**`getattr`로 명령 찾기.** `if`를 늘어놓는 대신 이름으로 메서드를 찾는다. `history_command`라는 메서드를 추가하면 `history` 명령이 생기고, `help`는 각 메서드의 docstring을 그대로 보여준다.
+**getattr로 명령 찾기.** `if`를 늘어놓는 대신 이름으로 메서드를 찾는다. `history_command`라는 메서드를 추가하면 `history` 명령이 생기고, `help`는 각 메서드의 docstring을 그대로 보여준다.
 
 ```python
 getattr(self, found + "_command")(arg.strip())
 ```
 
-**`eval`과 이름 공간.** `print n + 1`은 멈춘 프레임의 변수로 식을 계산한다. 처음 생각나는 형태는 `eval(식, f_globals, f_locals)`이지만, 이러면 `any(x > n for x in xs)`에서 `n`을 찾지 못한다. 제너레이터 식은 별도의 함수처럼 실행되어 `eval`에 넘긴 지역 변수를 볼 수 없기 때문이다. 두 사전을 합쳐 전역으로 넘겨 해결했다.
+**eval과 이름 공간.** `print n + 1`은 멈춘 프레임의 변수로 식을 계산한다. 처음 생각나는 형태는 `eval(식, f_globals, f_locals)`이지만, 이러면 `any(x > n for x in xs)`에서 `n`을 찾지 못한다. 제너레이터 식은 별도의 함수처럼 실행되어 `eval`에 넘긴 지역 변수를 볼 수 없기 때문이다. 두 사전을 합쳐 전역으로 넘겨 해결했다.
 
 ```python
 eval(expr, {**frame.f_globals, **frame.f_locals})
 ```
 
-**`compile`과 `exec`.** `python debugger.py 대상.py`로 쓰려면 파일을 읽어 직접 실행해야 한다. `compile`에 실제 경로를 넘겨야 프레임에서 파일 이름을 알 수 있고, `__name__`이 `"__main__"`이어야 `if __name__ == "__main__":` 아래가 실행된다.
+**compile과 exec.** `python debugger.py 대상.py`로 쓰려면 파일을 읽어 직접 실행해야 한다. `compile`에 실제 경로를 넘겨야 프레임에서 파일 이름을 알 수 있고, `__name__`이 `"__main__"`이어야 `if __name__ == "__main__":` 아래가 실행된다.
 
 ## 3. step, next, until, finish는 무엇이 다른가
 
@@ -142,9 +142,9 @@ print(old == items)  # True
 
 구현에 들어가기 전에 메뉴얼에 사용법과 동작을 먼저 적었다.
 
-- **`history 변수`**: 변수가 언제, 어느 줄에서 바뀌었는지 보여준다.
-- **`catch 예외`**: 예외가 발생한 순간 멈춘다. `except`에서 조용히 사라지는 예외도 잡는다.
-- **`break 위치 if 조건`**: 조건이 참일 때만 멈춘다.
+- **history 변수**: 변수가 언제, 어느 줄에서 바뀌었는지 보여준다.
+- **catch 예외**: 예외가 발생한 순간 멈춘다. `except`에서 조용히 사라지는 예외도 잡는다.
+- **break 위치 if 조건**: 조건이 참일 때만 멈춘다.
 
 가장 만들고 싶었던 것은 `history`다. 디버깅은 드러난 실패에서 원인을 향해 거꾸로 올라가는 일인데, `watch`는 앞으로의 변화만 알려준다. 이미 값이 잘못된 뒤라면 처음부터 다시 실행해야 한다.
 
@@ -188,7 +188,7 @@ c == '"' or c == "'" and tag = True
 
 ## 6. 만들면서 고친 것들
 
-**책의 설명과 달라진 `f_locals`.** 책은 `frame.f_locals`가 접근할 때마다 다시 채워진다고 설명한다. Python 3.13부터는 [PEP 667](https://peps.python.org/pep-0667/)에 따라 함수의 `f_locals`가 실제 변수와 연결된 프록시다. 값을 넣으면 실제 변수가 바뀌므로 `assign`이 쉬워졌다. 반대로 이전 상태를 남기려면 `dict()`로 복사해야 한다.
+**책의 설명과 달라진 f_locals.** 책은 `frame.f_locals`가 접근할 때마다 다시 채워진다고 설명한다. Python 3.13부터는 [PEP 667](https://peps.python.org/pep-0667/)에 따라 함수의 `f_locals`가 실제 변수와 연결된 프록시다. 값을 넣으면 실제 변수가 바뀌므로 `assign`이 쉬워졌다. 반대로 이전 상태를 남기려면 `dict()`로 복사해야 한다.
 
 **다른 파일의 같은 줄.** 책의 중단점은 줄 번호만 저장해서 다른 파일의 같은 번호 줄에서도 멈춘다. `(파일, 줄)`로 저장했다.
 
