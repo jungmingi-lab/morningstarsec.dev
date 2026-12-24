@@ -116,6 +116,7 @@ a:hover { color: var(--pink); }
 .markdown-body a { color: var(--text); text-decoration: none; background-image: linear-gradient(var(--pink-soft), var(--pink-soft)); background-position: 0 100%; background-repeat: no-repeat; background-size: 100% 2px; transition: background-size 250ms ease-in-out, color 250ms; }
 .markdown-body a:hover { color: #fff; background-size: 100% 100%; }
 .markdown-body code { padding: 2px 6px; border-radius: 4px; background: var(--panel); color: rgba(14, 210, 247, .9); font: .86em var(--mono); }
+.markdown-body strong code { -webkit-text-fill-color: currentColor; }
 .markdown-body pre { max-width: 100%; overflow-x: auto; padding: 18px; border-radius: 6px; background: var(--panel); line-height: 1.6; }
 .markdown-body pre code { padding: 0; background: transparent; color: #d4d2dc; overflow-wrap: normal; }
 .markdown-body blockquote { margin: 22px 0; padding: 6px 18px; border-left: 4px solid var(--quote); border-radius: 0 6px 6px 0; background: var(--panel); color: var(--text); }
