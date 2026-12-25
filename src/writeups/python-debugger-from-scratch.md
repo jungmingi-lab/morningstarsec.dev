@@ -106,6 +106,10 @@ eval(expr, {**frame.f_globals, **frame.f_locals})
 
 여기서 중요한 것은 "같은 함수"가 아니라 **"같은 프레임"** 이다. 재귀 중인 `fact`에서 함수 이름을 비교하면 더 깊은 `fact`에서 멈춘다. 그래서 `frame is self.target_frame`으로 객체 자체를 비교한다.
 
+실제로 실행한 모습이다. 함수에 중단점을 걸고 `next`로 진행하면서 `print`, `list`, `where`로 상태를 확인했다.
+
+![중단점에서 멈춘 뒤 next, print, list, where를 실행한 터미널 화면](/writeups/python-debugger-step.png)
+
 ### return 이벤트가 항상 반환은 아니다
 
 `settrace`는 다음 세 경우에 모두 `return` 이벤트를 보낸다.
@@ -150,39 +154,19 @@ print(old == items)  # True
 
 구현에서 주의할 점은 줄 번호였다. `line`은 실행 직전에 오므로, 변화를 발견한 시점의 줄은 범인이 아니라 그다음 줄이다. **직전에 실행한 줄**을 기억해 두었다가 기록해야 한다. 함수를 호출하고 돌아오면 줄이 섞이므로 프레임마다 따로 기억한다.
 
+`catch`는 이렇게 동작한다. 예제 `exceptions.py`는 과일 이름의 오타로 생긴 `KeyError`를 `except`가 조용히 삼킨다. 겉으로는 합계만 틀리지만, `catch`를 켜면 예외가 난 줄에서 바로 멈춘다. `up`으로 호출한 함수의 변수도 볼 수 있다.
+
+![catch로 KeyError가 발생한 순간에 멈추고 where와 up으로 호출한 함수를 확인한 터미널 화면](/writeups/python-debugger-catch.png)
+
 ## 5. 직접 만든 디버거로 버그 찾기
 
 책의 예제 `remove_html_markup`은 HTML 태그를 지운다. `<b>"foo"</b>`를 넣으면 `"foo"`가 나와야 하지만 따옴표까지 사라진 `foo`가 나온다. 함수 끝에서 멈추고 `quote`의 기록을 봤다.
 
-```text
-(debugger) break 19
-중단점 설정: 19
-(debugger) continue
-* 중단점 19번 줄
-[line] markup.py:19 remove_html_markup
->   19     return out
-(debugger) history quote
-markup.py:6 remove_html_markup#1  <미정의> → False    | quote = False
-markup.py:15 remove_html_markup#1  False → True    | quote = not quote
-markup.py:15 remove_html_markup#1  True → False    | quote = not quote
-```
+![history quote로 quote 변수가 15번 줄에서 두 번 바뀐 것을 확인한 터미널 화면](/writeups/python-debugger-history.png)
 
 `quote`는 태그 안의 따옴표를 처리하기 위한 변수다. 이 입력의 따옴표는 태그 밖에 있으니 바뀌면 안 되는데 15번 줄에서 두 번 바뀌었다. 바로 위 14번 줄의 조건을 의심하고, 따옴표를 만나는 순간에 멈춰 직접 계산했다.
 
-```text
-(debugger) break 14 if c == '"'
-중단점 설정: 14 if c == '"'
-(debugger) continue
-* 중단점 14번 줄 (조건: c == '"')
-[line] markup.py:14 remove_html_markup
->   14         elif c == '"' or c == "'" and tag:
-(debugger) print tag
-tag = False
-(debugger) print c == '"' or c == "'" and tag
-c == '"' or c == "'" and tag = True
-(debugger) print (c == '"' or c == "'") and tag
-(c == '"' or c == "'") and tag = False
-```
+![조건부 중단점에서 멈춰 괄호가 없는 조건은 True, 있는 조건은 False임을 확인한 터미널 화면](/writeups/python-debugger-condition.png)
 
 파이썬에서는 `and`가 `or`보다 먼저 묶인다. 그래서 큰따옴표는 `tag`와 상관없이 조건을 통과했다. 괄호를 넣자 `"foo"`가 출력됐다.
 
